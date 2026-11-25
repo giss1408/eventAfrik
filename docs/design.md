@@ -23,3 +23,11 @@ Integer FCFA. Commission 2.5% on joyful events, 0 on funerals and corporate (con
 2. Legal status for holding third-party funds (concept section 7) before real money flows.
 3. Web app (Next.js) for invitations and the Flutter organizer app: the API is ready for both; `EVA_PUBLIC_BASE_URL` is where links point (`/e/<slug>`, `/i/<token>`).
 4. Production hostnames: `eventafrik-api.regisse.com` follows the platform scheme.
+
+## Web app decisions (2026-11-25)
+* Next.js 16, server components + server actions, no UI library, no client-side API calls: the API stays private and CORS stays off.
+* Tone is a property of the event, not a theme switch: each tone has its own palette, type, motion and vocabulary (`COPY`).
+* The receipt page is the PDF receipt for now (print stylesheet); a server-generated PDF can wait until accountants ask for it.
+* Offline: a service worker keeps the last good copy of `/e/*` and `/i/*` pages only (never form posts or payments). Cached invitation pages hold the guest's name on that device only.
+* Sandbox: the "test payment" button exists only when `SANDBOX_UI=1`, and the API refuses sandbox settlement in production regardless.
+* Not done: organizer web dashboard (organizers use the Flutter app), animated invitation templates, USSD page, multi-language (French only), seating plan page.

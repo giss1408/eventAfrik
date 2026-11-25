@@ -20,6 +20,29 @@ services:
     security_opt: ["no-new-privileges:true"]
     pids_limit: 200
 
+  # The public site (invitations, event pages, receipts). It talks to the API over the private network: the browser never sees the API.
+  site:
+    build: ./web
+    image: eventafrik-site:local
+    container_name: eventafrik-site
+    depends_on:
+      web: {condition: service_healthy}
+    environment:
+      API_URL: http://eventafrik-web:8000
+      PUBLIC_SITE_URL: ${SITE_URL:-http://eventafrik.localhost:8080}
+      ALLOWED_ORIGINS: ${SITE_ORIGINS:-eventafrik.localhost:8080}
+      SANDBOX_UI: ${SANDBOX_UI:-0}
+      WEB_HTTPS: ${WEB_HTTPS:-0}
+    restart: unless-stopped
+    networks: [infra_net]
+    mem_limit: 384m
+    cpus: 0.75
+    read_only: true
+    tmpfs: [/tmp, "/app/.next/cache:uid=10001"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 200
+
 networks:
   infra_net:
     external: true

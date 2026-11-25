@@ -39,7 +39,7 @@ async def _sessions(db: AsyncSession, event_id: int) -> list[EventSession]:
 async def _page(db: AsyncSession, e: Event) -> dict:
     out = {
         "slug": e.slug, "kind": e.kind, "tone": TONE[e.kind], "title": e.title, "host_names": e.host_names, "description": e.description,
-        "starts_on": e.starts_on, "death_date": e.death_date if e.kind == "funeral" else None, "city": e.city, "status": e.status,
+        "starts_on": e.starts_on, "death_date": e.death_date if e.kind == "funeral" else None, "city": e.city, "country": e.country, "status": e.status,
         "sessions": [{"id": s.id, "label": s.label, "starts_at": s.starts_at, "ends_at": s.ends_at, "venue_name": s.venue_name, "address": s.address,
                       "lat": s.lat, "lng": s.lng, "maps_url": _maps(s.lat, s.lng)} for s in await _sessions(db, e.id)],
         "cagnotte": {"enabled": e.cagnotte_enabled and e.status == "published", "goal_xof": e.cagnotte_goal_xof if e.kind != "funeral" else None},

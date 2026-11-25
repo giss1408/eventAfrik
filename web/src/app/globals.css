@@ -1,0 +1,150 @@
+/* eventAfrik guest pages. Two tones, no shared colours or type: joyful (indigo cloth, saffron) and hommage (paper, slate, olive).
+   Built for a mid-range Android on 3G: no images, no icon font, two small font families per tone. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; }
+img, svg { max-width: 100%; }
+[hidden] { display: none !important; }
+
+.tone { min-height: 100svh; display: flex; flex-direction: column; background: var(--paper); color: var(--text); font-family: var(--body); font-size: 1.0625rem; line-height: var(--lh); }
+.tone > main { flex: 1; }
+
+/* ---- joyful: indigo-dyed cloth, saffron ---- */
+[data-tone="joyful"] {
+  --paper: #f6f7fb; --card: #ffffff; --text: #1b2033; --muted: #555b72; --line: #d8dbe8;
+  --brand: #141b4d; --brand-2: #263380; --accent: #f2a900; --on-accent: #1a1400; --on-brand: #ffffff; --on-brand-muted: #c9ceee;
+  --danger: #a8231b; --ok-bg: #e6f3ea; --ok: #14532d;
+  --body: var(--f-sans), "Segoe UI", Roboto, system-ui, sans-serif; --head: var(--f-display), Georgia, serif; --lh: 1.55;
+  --radius: 12px; --h2-weight: 700;
+}
+/* ---- hommage: paper, slate, one olive ---- */
+[data-tone="hommage"] {
+  --paper: #f1f1ee; --card: #f8f8f6; --text: #272b31; --muted: #5a5f66; --line: #d5d6d2;
+  --brand: #272b31; --accent: #5e6b4a; --on-accent: #ffffff;
+  --danger: #8f2a22; --ok-bg: #e7ebe0; --ok: #34402a;
+  --body: var(--f-serif), Georgia, "Times New Roman", serif; --head: var(--f-serif), Georgia, serif; --lh: 1.65;
+  --radius: 4px; --h2-weight: 500; font-size: 1.125rem;
+}
+
+.wrap { width: 100%; max-width: 40rem; margin-inline: auto; padding-inline: 1.25rem; }
+
+/* ---- hero ---- */
+.hero { padding-block: 2.5rem 3rem; }
+.hero-lead { margin: 0 0 .75rem; font-size: 1.05rem; text-wrap: balance; }
+.hero-names { margin: 0; font-family: var(--head); font-weight: 400; font-size: clamp(2.6rem, 11vw, 4.5rem); line-height: 1.04; overflow-wrap: anywhere; text-wrap: balance; }
+.hero-meta { margin: .6rem 0 0; }
+.hero-when { font-size: 1.15rem; }
+.hero-note { margin: 1.5rem 0 0; max-width: 34rem; }
+.hero-actions { margin: 2rem 0 0; display: flex; flex-wrap: wrap; gap: .75rem; }
+
+[data-tone="joyful"] .hero { background: var(--brand); color: var(--on-brand); padding-block: 0 2.75rem; }
+[data-tone="joyful"] .hero .wrap { padding-top: 2.5rem; }
+[data-tone="joyful"] .hero-lead, [data-tone="joyful"] .hero-meta, [data-tone="joyful"] .hero-note { color: var(--on-brand-muted); }
+[data-tone="joyful"] .hero-names, [data-tone="joyful"] .hero-when { color: var(--on-brand); }
+[data-tone="joyful"] .hero-names { animation: unfold .9s cubic-bezier(.2, .7, .2, 1) both; }
+[data-tone="joyful"] .hero > .band:last-child { margin-top: 2.75rem; }
+/* the woven band: bogolan-style zig-zag and dots, one SVG tile, drawn once at the top and once at the foot of the invitation */
+.band { height: 22px; background-color: var(--brand-2); background-repeat: repeat-x; background-size: 44px 22px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='22' viewBox='0 0 44 22'%3E%3Cpath d='M0 15 11 5l11 10L33 5l11 10' fill='none' stroke='%23f2a900' stroke-width='2.5'/%3E%3Ccircle cx='11' cy='19' r='1.6' fill='%23f6f7fb'/%3E%3Ccircle cx='33' cy='19' r='1.6' fill='%23f6f7fb'/%3E%3C/svg%3E"); }
+@keyframes unfold { from { opacity: 0; transform: translateY(.6rem); } to { opacity: 1; transform: none; } }
+
+[data-tone="hommage"] .hero { padding-block: 3.5rem 3rem; border-bottom: 1px solid var(--line); }
+[data-tone="hommage"] .hero-lead { color: var(--muted); }
+[data-tone="hommage"] .hero-names { font-weight: 300; font-size: clamp(2.4rem, 10vw, 3.9rem); animation: fade 1.6s ease both; }
+[data-tone="hommage"] .hero-meta { color: var(--muted); }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- sections ---- */
+.section { padding-block: 2.5rem; border-bottom: 1px solid var(--line); scroll-margin-top: 1rem; }
+.section:last-of-type { border-bottom: 0; }
+h2 { margin: 0 0 1rem; font-family: var(--head); font-weight: var(--h2-weight); font-size: 1.55rem; line-height: 1.2; }
+[data-tone="joyful"] h2 { font-weight: 400; font-size: 1.75rem; }
+h3 { margin: 1.5rem 0 .5rem; font-size: 1rem; font-weight: 600; color: var(--muted); }
+.lead { font-size: 1.1rem; margin: 0 0 1.25rem; }
+.muted { color: var(--muted); }
+.hint { margin: .35rem 0 0; font-size: .9rem; color: var(--muted); }
+.link { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+[data-tone="joyful"] .link { color: var(--brand-2); }
+
+/* programme: a real sequence, time in a fixed column */
+.prog { list-style: none; margin: 0; padding: 0; }
+.prog li { display: grid; grid-template-columns: 4.25rem 1fr; gap: .75rem; padding: .85rem 0; border-top: 1px solid var(--line); }
+.prog li:first-child { border-top: 0; }
+.prog-time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.prog-label { margin: 0; font-weight: 600; }
+.prog-where { margin: .1rem 0 .25rem; color: var(--muted); }
+
+/* ---- forms ---- */
+.form { display: grid; gap: 1.25rem; }
+.field label, legend { display: block; font-weight: 600; margin-bottom: .4rem; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+input[type="text"], input[type="tel"], input:not([type]), input[inputmode], select, textarea {
+  width: 100%; min-height: 3rem; padding: .65rem .8rem; font: inherit; color: inherit; background: var(--card); border: 1.5px solid #8c91a6; border-radius: var(--radius); }
+[data-tone="hommage"] input, [data-tone="hommage"] select, [data-tone="hommage"] textarea { border-color: #8d9088; }
+textarea { resize: vertical; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[data-tone="joyful"] :focus-visible { outline-color: var(--brand-2); }
+
+.choices, .amounts { display: grid; gap: .6rem; }
+.amounts { grid-template-columns: repeat(2, 1fr); }
+.choices legend, .amounts legend, .checks legend { grid-column: 1 / -1; }
+.choice, .chip { position: relative; display: block; }
+.choice input, .chip input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.choice span, .chip span { display: flex; align-items: center; min-height: 3.25rem; padding: .6rem 1rem; border: 1.5px solid #8c91a6; border-radius: var(--radius); background: var(--card); font-weight: 600; }
+.chip span { justify-content: center; }
+[data-tone="hommage"] .choice span, [data-tone="hommage"] .chip span { border-color: #8d9088; font-weight: 500; }
+.choice input:checked + span, .chip input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[data-tone="joyful"] .choice input:checked + span, [data-tone="joyful"] .chip input:checked + span { background: var(--brand-2); border-color: var(--brand-2); color: #fff; }
+.choice input:focus-visible + span, .chip input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; gap: .7rem; align-items: flex-start; font-weight: 500; }
+.check input { width: 1.4rem; height: 1.4rem; margin: .1rem 0 0; accent-color: var(--accent); flex: none; }
+.checks { display: grid; gap: .6rem; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.25rem; padding: .7rem 1.5rem; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn-quiet { background: transparent; color: inherit; border-color: currentColor; }
+[data-tone="hommage"] .btn { font-weight: 500; }
+[data-tone="joyful"] .btn-primary { background: var(--brand-2); border-color: var(--brand-2); color: #fff; }
+[data-tone="joyful"] .btn-saffron { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.form .btn { width: 100%; }
+
+.notice { margin: 0 0 1rem; padding: .85rem 1rem; border-radius: var(--radius); background: var(--card); border: 1.5px solid var(--line); }
+.notice-ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; font-weight: 600; }
+.notice-error { color: var(--danger); border-color: var(--danger); font-weight: 600; }
+
+/* ---- wall ---- */
+.meter { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 0 0 1.25rem; }
+.meter span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.notes, .donors { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.notes blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid var(--accent); }
+.notes p { margin: .25rem 0 0 1rem; font-size: .95rem; }
+.donors li { display: flex; justify-content: space-between; gap: 1rem; padding: .5rem 0; border-top: 1px solid var(--line); }
+
+/* ---- receipt, plain pages ---- */
+.plain { padding-block: 3rem; }
+.plain-title, .plain h1 { font-family: var(--head); font-weight: 400; font-size: clamp(1.8rem, 7vw, 2.6rem); line-height: 1.15; margin: 0 0 1rem; }
+.receipt { border: 1.5px solid var(--text); border-radius: var(--radius); padding: 1.5rem; background: var(--card); }
+.receipt h1 { font-size: 1.6rem; }
+.receipt dl { margin: 0 0 1.5rem; }
+.receipt dl div { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+.receipt dt { color: var(--muted); }
+.receipt dd { margin: 0; font-weight: 700; text-align: right; }
+
+.foot { padding-block: 2rem; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); }
+.foot p { margin: 0; }
+
+@media (min-width: 40rem) {
+  .amounts { grid-template-columns: repeat(4, 1fr); }
+  .form .btn { width: auto; justify-self: start; }
+  .hero { padding-block: 3rem 3.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  [data-tone] .hero-names { animation: none; }
+}
+@media print {
+  .no-print, .foot, .band { display: none !important; }
+  .tone { background: #fff; color: #000; }
+  .receipt { border-color: #000; }
+}

@@ -17,7 +17,30 @@ This repository holds the **Phase 1 backend** (organizers, guests, cagnotte, ven
 | Vendors | profile, verified by the team before listing, availability calendar, search by category/city/free on a given date |
 | Platform team | verify/suspend vendors, suspend/restore an event, pay approved withdrawals (authenticator code required) |
 
-Not in Phase 1 (see `docs/design.md`): USSD, multi-currency, PDF receipts and quotes, animated templates, seating plan, photo gallery/AI, logistics workflow for funerals, corporate badges.
+Not in Phase 1 (see `docs/design.md`): USSD, multi-currency, quotes, animated templates, seating plan, photo gallery/AI, logistics workflow for funerals, corporate badges.
+
+## The web app for invitations (`web/`)
+
+Next.js 16 (App Router, TypeScript, no UI library). What a guest opens from WhatsApp, on a phone, with no account and no app install.
+
+| Page | What |
+|---|---|
+| `/i/<token>` | Personal invitation: greeting by name, programme (maps, calendar), RSVP (who comes, how many, which ceremonies), contribution, wall |
+| `/e/<slug>` | The public event page (same without RSVP), for people who did not get a personal link |
+| `/r/<ref>` | Receipt: waits for the operator's confirmation, then prints as a clean PDF from the browser |
+
+* **Two tones, nothing shared.** Joyful (indigo cloth band, saffron, Rozha One + Hanken Grotesk) and hommage (paper, slate, olive, Newsreader, slow fade only). Wording lives in `src/lib/format.ts` (`COPY`) and a test forbids festive words in the hommage tone.
+* **Light.** About 25 KB of HTML (6 KB gzipped) for an invitation, server-rendered, no images; the programme is kept by a small service worker so it opens without a signal at the ceremony.
+* **Private by construction.** The browser never talks to the API: forms are Next server actions that call it over the private network and pass the guest's own address on (so the per-address limit is per guest, not shared). Strict nonce-based CSP, `Referrer-Policy: no-referrer` and `no-store` on invitation and receipt addresses, `noindex` everywhere, link previews never show a guest's name, openings are counted only when a real browser draws the page.
+* **Social preview** (`opengraph-image`): names, date, city; 1200x630.
+
+```
+cd web && npm ci && npm test && npm run build          # unit tests + production build
+cp .env.example .env.local && npm run dev               # needs the API (API_URL) running
+SANDBOX_UI=1 make up                                    # on the platform (staging shows a "test payment" button on receipts)
+cp deploy/site.caddy ../platform/infra/conf.d/eventafrik-web.caddy                              # public route (eventafrik.localhost)
+platform/tests/seed_eventafrik.sh                       # seeds a wedding and a funeral with invitation links; browser journeys: platform/tests/e2e_eventafrik_web.mjs
+```
 
 ## Run it
 

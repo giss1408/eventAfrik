@@ -67,7 +67,7 @@ async def test_sessions_validation_and_public_page(client):
     bad = {"label": "Dot", "starts_at": "2027-07-11T10:00:00", "lat": 5.3}
     assert (await client.post(f"/v1/events/{e['id']}/sessions", headers=headers(), json=bad)).status_code == 422  # no timezone, half a pin
     page = (await client.get(f"/v1/public/events/{e['slug']}")).json()
-    assert page["sessions"][0]["maps_url"].startswith("https://www.google.com/maps") and "owner_id" not in page and page["tone"] == "joyful"
+    assert page["country"] == "CI" and page["sessions"][0]["maps_url"].startswith("https://www.google.com/maps") and "owner_id" not in page and page["tone"] == "joyful"
     ics = await client.get(f"/v1/public/events/{e['slug']}/calendar.ics")
     assert ics.status_code == 200 and "BEGIN:VEVENT" in ics.text and ics.headers["content-type"].startswith("text/calendar")
 

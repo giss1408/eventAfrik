@@ -1,0 +1,37 @@
+import { COPY, groupByDay, hour, tzOf } from "@/lib/format";
+import type { PublicEvent } from "@/lib/types";
+
+export function Programme({ event }: { event: PublicEvent }) {
+  if (!event.sessions.length) return null;
+  const tz = tzOf(event.country);
+  const days = groupByDay(event.sessions, tz);
+  return (
+    <section className="section" id="programme" aria-labelledby="h-prog">
+      <div className="wrap">
+        <h2 id="h-prog">{COPY[event.tone].programme}</h2>
+        {days.map((d) => (
+          <div key={d.day} className="day">
+            <h3>{d.day}</h3>
+            <ul className="prog">
+              {d.items.map((s) => (
+                <li key={s.id}>
+                  <time className="prog-time" dateTime={s.starts_at}>{hour(s.starts_at, tz)}</time>
+                  <div>
+                    <p className="prog-label">{s.label}</p>
+                    {(s.venue_name || s.address) && <p className="prog-where">{[s.venue_name, s.address].filter(Boolean).join(", ")}</p>}
+                    {s.maps_url && (
+                      <a className="link" href={s.maps_url} target="_blank" rel="noopener noreferrer">Voir l&apos;itinéraire</a>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        <p>
+          <a className="link" href={`/api/ics/${event.slug}`} download>Ajouter au calendrier</a>
+        </p>
+      </div>
+    </section>
+  );
+}
