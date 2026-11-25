@@ -1,0 +1,263 @@
+import re
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from regisse_kit.phone import InvalidPhone, normalize_ci_phone
+
+from app.config import get_settings
+from app.kinds import COUNTRIES, KINDS, PAYOUT_PROVIDERS, VENDOR_CATEGORIES
+
+_CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def clean(v: str | None) -> str | None:
+    """Trim, drop control characters, collapse to None when empty. Output is escaped by the clients; this keeps logs and exports tidy."""
+    if v is None:
+        return None
+    v = _CTRL.sub("", v).strip()
+    return v or None
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+def phone_e164(raw: str) -> str:
+    try:
+        return normalize_ci_phone(raw, allow_test_numbers=get_settings().test_numbers)
+    except InvalidPhone:
+        raise ValueError("invalid_phone") from None
+
+
+class MeIn(Strict):
+    display_name: str = Field(min_length=2, max_length=80)
+
+    @field_validator("display_name")
+    @classmethod
+    def _c(cls, v: str) -> str:
+        return clean(v) or ""
+
+
+class EventIn(Strict):
+    kind: Literal[*KINDS]  # type: ignore[valid-type]
+    title: str = Field(min_length=3, max_length=120)
+    host_names: str = Field(min_length=2, max_length=160)
+    description: str | None = Field(default=None, max_length=2000)
+    starts_on: date | None = None
+    death_date: date | None = None
+    city: str | None = Field(default=None, max_length=80)
+    country: Literal[*COUNTRIES] = "CI"  # type: ignore[valid-type]
+    cagnotte_enabled: bool = True
+    cagnotte_goal_xof: int | None = Field(default=None, gt=0, le=1_000_000_000)
+    show_total_public: bool = True
+
+    @field_validator("title", "host_names", "description", "city")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+    @model_validator(mode="after")
+    def _kind_rules(self) -> "EventIn":
+        if self.death_date and self.kind != "funeral":
+            raise ValueError("death_date_only_for_funeral")
+        if self.kind == "funeral" and self.cagnotte_goal_xof:
+            raise ValueError("no_goal_for_funeral")  # a goal on condolence donations is not shown: dignity
+        return self
+
+
+class EventPatch(Strict):
+    title: str | None = Field(default=None, min_length=3, max_length=120)
+    host_names: str | None = Field(default=None, min_length=2, max_length=160)
+    description: str | None = Field(default=None, max_length=2000)
+    starts_on: date | None = None
+    death_date: date | None = None
+    city: str | None = Field(default=None, max_length=80)
+    cagnotte_enabled: bool | None = None
+    cagnotte_goal_xof: int | None = Field(default=None, gt=0, le=1_000_000_000)
+    show_total_public: bool | None = None
+
+    @field_validator("title", "host_names", "description", "city")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class SessionIn(Strict):
+    label: str = Field(min_length=2, max_length=80)
+    starts_at: datetime
+    ends_at: datetime | None = None
+    venue_name: str | None = Field(default=None, max_length=120)
+    address: str | None = Field(default=None, max_length=200)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lng: float | None = Field(default=None, ge=-180, le=180)
+
+    @field_validator("label", "venue_name", "address")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+    @model_validator(mode="after")
+    def _rules(self) -> "SessionIn":
+        if (self.lat is None) != (self.lng is None):
+            raise ValueError("pin_needs_lat_and_lng")
+        if self.starts_at.tzinfo is None or (self.ends_at and self.ends_at.tzinfo is None):
+            raise ValueError("timezone_required")
+        if self.ends_at and self.ends_at <= self.starts_at:
+            raise ValueError("ends_before_start")
+        return self
+
+
+class MemberIn(Strict):
+    phone: str
+    display_name: str = Field(min_length=2, max_length=80)
+    role: Literal["lead", "treasurer", "member"]
+
+    @field_validator("phone")
+    @classmethod
+    def _p(cls, v: str) -> str:
+        return phone_e164(v)
+
+    @field_validator("display_name")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class GuestIn(Strict):
+    display_name: str = Field(min_length=2, max_length=80)
+    phone: str | None = None
+    group_label: str | None = Field(default=None, max_length=40)
+    party_size: int = Field(default=1, ge=1, le=20)
+
+    @field_validator("phone")
+    @classmethod
+    def _p(cls, v: str | None) -> str | None:
+        return phone_e164(v) if v else None
+
+    @field_validator("display_name", "group_label")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class GuestsBulkIn(Strict):
+    guests: list[GuestIn] = Field(min_length=1, max_length=500)
+
+
+class GuestPatch(Strict):
+    display_name: str | None = Field(default=None, min_length=2, max_length=80)
+    group_label: str | None = Field(default=None, max_length=40)
+    party_size: int | None = Field(default=None, ge=1, le=20)
+
+    @field_validator("display_name", "group_label")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class RsvpIn(Strict):
+    answer: Literal["yes", "no", "maybe"]
+    party: int | None = Field(default=None, ge=0, le=20)
+    session_ids: list[int] | None = Field(default=None, max_length=20)
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("note")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class ContributionIn(Strict):
+    amount_xof: int = Field(gt=0, le=1_000_000_000)
+    donor_name: str | None = Field(default=None, max_length=80)
+    donor_phone: str | None = None
+    anonymous: bool | None = None  # default: anonymous for an hommage, named for a joyful event
+    show_amount: bool = False
+    message: str | None = Field(default=None, max_length=500)
+
+    @field_validator("donor_phone")
+    @classmethod
+    def _p(cls, v: str | None) -> str | None:
+        return phone_e164(v) if v else None
+
+    @field_validator("donor_name", "message")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class MessageModeration(Strict):
+    visible: bool
+
+
+class WithdrawalIn(Strict):
+    amount_xof: int = Field(gt=0, le=1_000_000_000)
+    provider: Literal[*PAYOUT_PROVIDERS]  # type: ignore[valid-type]
+    wallet_phone: str
+    reason: str | None = Field(default=None, max_length=200)
+
+    @field_validator("wallet_phone")
+    @classmethod
+    def _p(cls, v: str) -> str:
+        return phone_e164(v)
+
+    @field_validator("reason")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class VendorIn(Strict):
+    business_name: str = Field(min_length=2, max_length=120)
+    category: Literal[*VENDOR_CATEGORIES]  # type: ignore[valid-type]
+    city: str = Field(min_length=2, max_length=80)
+    country: Literal[*COUNTRIES] = "CI"  # type: ignore[valid-type]
+    description: str | None = Field(default=None, max_length=2000)
+    contact_phone: str
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _p(cls, v: str) -> str:
+        return phone_e164(v)
+
+    @field_validator("business_name", "city", "description")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class VendorPatch(Strict):
+    business_name: str | None = Field(default=None, min_length=2, max_length=120)
+    category: Literal[*VENDOR_CATEGORIES] | None = None  # type: ignore[valid-type]
+    city: str | None = Field(default=None, min_length=2, max_length=80)
+    description: str | None = Field(default=None, max_length=2000)
+    contact_phone: str | None = None
+
+    @field_validator("contact_phone")
+    @classmethod
+    def _p(cls, v: str | None) -> str | None:
+        return phone_e164(v) if v else None
+
+    @field_validator("business_name", "city", "description")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class BlockedDatesIn(Strict):
+    add: list[date] = Field(default_factory=list, max_length=366)
+    remove: list[date] = Field(default_factory=list, max_length=366)
+
+
+class PaidIn(Strict):
+    payout_ref: str = Field(min_length=3, max_length=80)
+
+
+class WebhookIn(BaseModel):
+    """What an aggregator tells us. Unknown fields are ignored (providers add fields); the signature covers the raw body."""
+
+    event_id: str = Field(min_length=1, max_length=80)
+    provider_ref: str = Field(min_length=1, max_length=80)
+    status: Literal["succeeded", "failed"]
+    amount_xof: int = Field(gt=0)

@@ -1,0 +1,275 @@
+"""eventAfrik data model.
+
+Money is an integer number of FCFA (XOF has no decimals). Financial rows are never deleted: a contribution keeps its status history in
+`AuditLog`, a withdrawal ends as `paid`, `rejected` or `cancelled`. Phone numbers (guests, donors, payout wallets) are encrypted at rest
+and looked up by keyed hash. No table references another product's data; users are referenced by the opaque auth user id only.
+"""
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+
+
+def _now() -> datetime:
+    return datetime.now().astimezone()
+
+
+def _ts() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), default=_now)
+
+
+class Person(Base):
+    """Whoever signs in at auth with the organizer app. Created on first use from the token; no email, no password here."""
+
+    __tablename__ = "person"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    auth_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), unique=True)
+    phone_hash: Mapped[str] = mapped_column(String(64), index=True)
+    display_name: Mapped[str] = mapped_column(String(80), default="Organisateur")
+    created_at: Mapped[datetime] = _ts()
+
+
+class Event(Base):
+    __tablename__ = "event"
+    __table_args__ = (
+        CheckConstraint("kind in ('wedding','baptism','ceremony','funeral','corporate')", name="ck_event_kind"),
+        CheckConstraint("status in ('draft','published','closed','suspended')", name="ck_event_status"),
+        CheckConstraint("cagnotte_goal_xof is null or cagnotte_goal_xof > 0", name="ck_event_goal"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    slug: Mapped[str] = mapped_column(String(24), unique=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("person.id"))
+    kind: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(120))
+    host_names: Mapped[str] = mapped_column(String(160))  # the couple, the family, the company; for a funeral: the person honoured
+    description: Mapped[str | None] = mapped_column(Text)
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    death_date: Mapped[date | None] = mapped_column(Date)  # hommage only
+    city: Mapped[str | None] = mapped_column(String(80))
+    country: Mapped[str] = mapped_column(String(2), default="CI")
+    status: Mapped[str] = mapped_column(String(12), default="draft")
+    cagnotte_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    cagnotte_goal_xof: Mapped[int | None] = mapped_column(BigInteger)
+    show_total_public: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), default=_now, onupdate=_now)
+
+
+class EventSession(Base):
+    """One ceremony of a multi-day event (coutumier, civil, religieux, réception). The exact pin matters: postal addresses are rare."""
+
+    __tablename__ = "event_session"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(80))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    venue_name: Mapped[str | None] = mapped_column(String(120))
+    address: Mapped[str | None] = mapped_column(String(200))
+    lat: Mapped[float | None] = mapped_column(Float)
+    lng: Mapped[float | None] = mapped_column(Float)
+    __table_args__ = (
+        CheckConstraint("(lat is null) = (lng is null)", name="ck_session_pin_pair"),
+        CheckConstraint("lat is null or (lat between -90 and 90 and lng between -180 and 180)", name="ck_session_pin_range"),
+    )
+
+
+class EventMember(Base):
+    """The committee. Added by phone number; the person joins when she signs in with that number (her token carries it)."""
+
+    __tablename__ = "event_member"
+    __table_args__ = (
+        UniqueConstraint("event_id", "phone_hash", name="uq_member_event_phone"),
+        CheckConstraint("role in ('owner','lead','treasurer','member')", name="ck_member_role"),
+        CheckConstraint("status in ('invited','active','removed')", name="ck_member_status"),
+        # one owner per event, one lead and one treasurer at a time
+        Index("uq_member_unique_role", "event_id", "role", unique=True, postgresql_where=text("status <> 'removed' and role in ('owner','lead','treasurer')")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), index=True)
+    person_id: Mapped[int | None] = mapped_column(ForeignKey("person.id"), index=True)
+    phone_hash: Mapped[str] = mapped_column(String(64))
+    phone_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    display_name: Mapped[str] = mapped_column(String(80))
+    role: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="invited")
+    created_at: Mapped[datetime] = _ts()
+
+
+class Guest(Base):
+    __tablename__ = "guest"
+    __table_args__ = (
+        UniqueConstraint("token_hash", name="uq_guest_token"),
+        Index("uq_guest_event_phone", "event_id", "phone_hash", unique=True, postgresql_where=text("phone_hash is not null")),
+        CheckConstraint("rsvp in ('pending','yes','no','maybe')", name="ck_guest_rsvp"),
+        CheckConstraint("party_size between 1 and 20", name="ck_guest_party"),
+        CheckConstraint("rsvp_party is null or rsvp_party between 0 and 20", name="ck_guest_rsvp_party"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), index=True)
+    display_name: Mapped[str] = mapped_column(String(80))
+    group_label: Mapped[str | None] = mapped_column(String(40))
+    phone_hash: Mapped[str | None] = mapped_column(String(64))
+    phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    party_size: Mapped[int] = mapped_column(Integer, default=1)  # seats offered by the organizer
+    token_hash: Mapped[str] = mapped_column(String(64))
+    token_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    rsvp: Mapped[str] = mapped_column(String(8), default="pending")
+    rsvp_party: Mapped[int | None] = mapped_column(Integer)  # how many will come
+    rsvp_session_ids: Mapped[list | None] = mapped_column(JSONB)
+    rsvp_note: Mapped[str | None] = mapped_column(String(300))
+    rsvp_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    open_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = _ts()
+
+
+class Contribution(Base):
+    """A gift to the cagnotte (wedding) or a condolence donation (funeral). Settled only by the payment provider's signed webhook."""
+
+    __tablename__ = "contribution"
+    __table_args__ = (
+        CheckConstraint("amount_xof > 0", name="ck_contribution_amount"),
+        CheckConstraint("fee_xof >= 0 and fee_xof <= amount_xof", name="ck_contribution_fee"),
+        CheckConstraint("status in ('pending','succeeded','failed','expired','disputed')", name="ck_contribution_status"),
+        CheckConstraint("message_status in ('none','pending','approved','hidden')", name="ck_contribution_msg"),
+        UniqueConstraint("provider", "provider_ref", name="uq_contribution_provider_ref"),
+        UniqueConstraint("event_id", "idempotency_key", name="uq_contribution_idem"),
+        Index("ix_contribution_event_status", "event_id", "status"),
+        Index("ix_contribution_ip", "ip_hash", "created_at"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id"), index=True)
+    public_ref: Mapped[str] = mapped_column(String(20), unique=True)  # unguessable: the donor's receipt link
+    donor_name: Mapped[str | None] = mapped_column(String(80))
+    donor_phone_hash: Mapped[str | None] = mapped_column(String(64))
+    donor_phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    is_anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
+    show_amount: Mapped[bool] = mapped_column(Boolean, default=False)
+    message: Mapped[str | None] = mapped_column(String(500))
+    message_status: Mapped[str] = mapped_column(String(10), default="none")
+    amount_xof: Mapped[int] = mapped_column(BigInteger)
+    fee_xof: Mapped[int] = mapped_column(BigInteger, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    provider: Mapped[str] = mapped_column(String(20))
+    provider_ref: Mapped[str | None] = mapped_column(String(80))
+    idempotency_key: Mapped[str | None] = mapped_column(String(64))
+    ip_hash: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PaymentEvent(Base):
+    """Every webhook delivery, once: a replayed delivery is recognised by (provider, provider_event_id) and changes nothing."""
+
+    __tablename__ = "payment_event"
+    __table_args__ = (UniqueConstraint("provider", "provider_event_id", name="uq_payment_event"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    provider_event_id: Mapped[str] = mapped_column(String(80))
+    outcome: Mapped[str] = mapped_column(String(24))  # applied | ignored | mismatch | unknown_ref
+    received_at: Mapped[datetime] = _ts()
+
+
+class Withdrawal(Base):
+    """Money leaving the cagnotte. Needs the signatures its event kind requires (see kinds.signers); paid out by the platform team."""
+
+    __tablename__ = "withdrawal"
+    __table_args__ = (
+        CheckConstraint("amount_xof > 0", name="ck_withdrawal_amount"),
+        CheckConstraint("status in ('requested','approved','paid','rejected','cancelled')", name="ck_withdrawal_status"),
+        CheckConstraint("provider in ('wave','orange','mtn','moov')", name="ck_withdrawal_provider"),
+        Index("ix_withdrawal_event_status", "event_id", "status"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id"), index=True)
+    requested_by: Mapped[int] = mapped_column(ForeignKey("event_member.id"))
+    amount_xof: Mapped[int] = mapped_column(BigInteger)
+    provider: Mapped[str] = mapped_column(String(10))
+    wallet_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    wallet_masked: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(10), default="requested")
+    payout_ref: Mapped[str | None] = mapped_column(String(80))
+    created_at: Mapped[datetime] = _ts()
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class WithdrawalSignature(Base):
+    __tablename__ = "withdrawal_signature"
+    __table_args__ = (
+        UniqueConstraint("withdrawal_id", "member_id", name="uq_signature_member"),
+        UniqueConstraint("withdrawal_id", "role", name="uq_signature_role"),
+        CheckConstraint("decision in ('approve','reject')", name="ck_signature_decision"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    withdrawal_id: Mapped[int] = mapped_column(ForeignKey("withdrawal.id", ondelete="CASCADE"), index=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("event_member.id"))
+    role: Mapped[str] = mapped_column(String(10))
+    decision: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = _ts()
+
+
+class Vendor(Base):
+    __tablename__ = "vendor"
+    __table_args__ = (
+        CheckConstraint("status in ('pending','verified','suspended')", name="ck_vendor_status"),
+        Index("ix_vendor_listing", "status", "category", "city"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("person.id"), unique=True)
+    slug: Mapped[str] = mapped_column(String(24), unique=True)
+    business_name: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(16))
+    city: Mapped[str] = mapped_column(String(80))
+    country: Mapped[str] = mapped_column(String(2), default="CI")
+    description: Mapped[str | None] = mapped_column(Text)
+    contact_phone: Mapped[str] = mapped_column(String(20))  # a business line shown to organizers (E.164)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = _ts()
+
+
+class VendorBlockedDate(Base):
+    __tablename__ = "vendor_blocked_date"
+    __table_args__ = (UniqueConstraint("vendor_id", "day", name="uq_vendor_day"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    vendor_id: Mapped[int] = mapped_column(ForeignKey("vendor.id", ondelete="CASCADE"), index=True)
+    day: Mapped[date] = mapped_column(Date)
+
+
+class AuditLog(Base):
+    """Who did what, to what. Append only: the application never updates or deletes these rows."""
+
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    at: Mapped[datetime] = _ts()
+    event_id: Mapped[int | None] = mapped_column(index=True)
+    actor: Mapped[str | None] = mapped_column(String(64))  # person id, `admin:<auth id>`, `provider:<name>` or `system`
+    action: Mapped[str] = mapped_column(String(48))
+    entity: Mapped[str | None] = mapped_column(String(32))
+    entity_id: Mapped[int | None] = mapped_column()
+    detail: Mapped[dict | None] = mapped_column(JSONB)

@@ -1,0 +1,31 @@
+"""Event kinds and what depends on them. Joyful and hommage events never share wording or rules (concept: separation of UX)."""
+
+KINDS = ("wedding", "baptism", "ceremony", "funeral", "corporate")
+TONE = {"wedding": "joyful", "baptism": "joyful", "ceremony": "joyful", "corporate": "joyful", "funeral": "hommage"}
+
+# Commission on contributions, in basis points (2.5% = 250). Funerals carry none (concept: acquisition and ethics).
+COMMISSION_BPS = {"wedding": 250, "baptism": 250, "ceremony": 250, "corporate": 0, "funeral": 0}
+
+# Roles that must each sign a withdrawal. Funerals: family lead AND treasurer (concept: double signature). Others: the owner.
+WITHDRAWAL_SIGNERS = {"funeral": ("lead", "treasurer")}
+DEFAULT_SIGNERS = ("owner",)
+# Who may open a withdrawal request (their request counts as their signature).
+WITHDRAWAL_REQUESTERS = {"funeral": ("lead", "treasurer")}
+DEFAULT_REQUESTERS = ("owner",)
+
+MEMBER_ROLES = ("owner", "lead", "treasurer", "member")
+PAYOUT_PROVIDERS = ("wave", "orange", "mtn", "moov")
+VENDOR_CATEGORIES = ("traiteur", "fleuriste", "salle", "photo", "dj", "decor", "transport", "tenue", "autre")
+COUNTRIES = ("CI", "CM", "SN")
+
+
+def signers(kind: str) -> tuple[str, ...]:
+    return WITHDRAWAL_SIGNERS.get(kind, DEFAULT_SIGNERS)
+
+
+def requesters(kind: str) -> tuple[str, ...]:
+    return WITHDRAWAL_REQUESTERS.get(kind, DEFAULT_REQUESTERS)
+
+
+def commission(kind: str, amount_xof: int) -> int:
+    return amount_xof * COMMISSION_BPS.get(kind, 250) // 10_000
