@@ -37,7 +37,7 @@ async def cagnotte(event_id: int, m: Me = Depends(current_me), db: AsyncSession 
 
 
 def contribution_row(c: Contribution) -> dict:
-    return {"id": c.id, "ref": c.public_ref, "status": c.status, "amount_xof": c.amount_xof, "fee_xof": c.fee_xof, "net_xof": c.amount_xof - c.fee_xof if c.status == "succeeded" else 0,
+    return {"id": c.id, "ref": c.public_ref, "status": c.status, "amount_xof": c.amount_xof, "currency": c.currency, "amount_minor": c.amount_minor, "method": c.method, "fee_xof": c.fee_xof, "net_xof": c.amount_xof - c.fee_xof if c.status == "succeeded" else 0,
             "donor_name": c.donor_name, "anonymous": c.is_anonymous, "donor_phone": mask_phone(security.decrypt(c.donor_phone_enc)) if c.donor_phone_enc else None,
             "message": c.message, "message_status": c.message_status, "created_at": c.created_at, "completed_at": c.completed_at}
 
@@ -67,9 +67,10 @@ async def contributions_csv(event_id: int, m: Me = Depends(current_me), db: Asyn
     rows = (await db.scalars(select(Contribution).where(Contribution.event_id == event_id, Contribution.status == "succeeded").order_by(Contribution.completed_at))).all()
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
-    w.writerow(["Reçu", "Date", "Donateur", "Montant FCFA", "Commission FCFA", "Net FCFA", "Message"])
+    w.writerow(["Reçu", "Date", "Donateur", "Montant FCFA", "Commission FCFA", "Net FCFA", "Moyen", "Montant payé", "Message"])
     for c in rows:
         w.writerow([f"EA-{c.public_ref[:8]}", c.completed_at.strftime("%Y-%m-%d %H:%M"), _csv_cell("Anonyme" if c.is_anonymous or not c.donor_name else c.donor_name), c.amount_xof, c.fee_xof, c.amount_xof - c.fee_xof,
+                    {"mobile_money": "Mobile Money", "card": "Carte", "ussd": "USSD"}.get(c.method, c.method), f"{c.amount_minor / 100:.2f} {c.currency}" if c.currency != "XOF" else "",
                     _csv_cell(c.message if c.message_status == "approved" else "")])
     audit.record(db, actor=str(m.id), action="ledger.exported", event_id=event_id, entity="event", entity_id=event_id)
     await db.commit()

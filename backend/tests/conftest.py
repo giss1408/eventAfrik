@@ -16,6 +16,7 @@ os.environ.update({
     "EVA_SSO_ISSUER": "http://auth.test",
     "EVA_METRICS_TOKEN": "t" * 40,
     "EVA_PUBLIC_BASE_URL": "https://eventafrik.test",
+    "EVA_USSD_SECRET": "u" * 32,
 })
 
 import asyncpg  # noqa: E402

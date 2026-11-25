@@ -53,6 +53,7 @@ class EventIn(Strict):
     show_total_public: bool = True
     card_template: str | None = Field(default=None, max_length=16)  # None: the tone's default
     music: str | None = Field(default=None, max_length=16)  # None: silence
+    album_mode: Literal["off", "open", "moderated"] = "off"
 
     @field_validator("title", "host_names", "description", "city")
     @classmethod
@@ -85,6 +86,7 @@ class EventPatch(Strict):
     card_template: str | None = Field(default=None, max_length=16)
     music: str | None = Field(default=None, max_length=16)
     clear_music: bool = False  # music: null means "not mentioned" in a patch; this is how to switch it off
+    album_mode: Literal["off", "open", "moderated"] | None = None
 
     @field_validator("title", "host_names", "description", "city")
     @classmethod
@@ -178,9 +180,13 @@ class RsvpIn(Strict):
 
 
 class ContributionIn(Strict):
-    amount_xof: int = Field(gt=0, le=1_000_000_000)
+    amount_xof: int | None = Field(default=None, gt=0, le=1_000_000_000)  # francs (mobile money, USSD, or a card payment in francs)
+    currency: Literal["XOF", "EUR", "USD"] = "XOF"
+    amount_minor: int | None = Field(default=None, gt=0, le=100_000_000)  # cents, for EUR and USD
+    method: Literal["mobile_money", "card"] = "mobile_money"
     donor_name: str | None = Field(default=None, max_length=80)
     donor_phone: str | None = None
+    item_id: int | None = Field(default=None, gt=0)  # a gift of the registry
     anonymous: bool | None = None  # default: anonymous for an hommage, named for a joyful event
     show_amount: bool = False
     message: str | None = Field(default=None, max_length=500)
@@ -194,6 +200,18 @@ class ContributionIn(Strict):
     @classmethod
     def _c(cls, v):
         return clean(v)
+
+    @model_validator(mode="after")
+    def _currency_rules(self) -> "ContributionIn":
+        if self.currency == "XOF":
+            if self.amount_xof is None or self.amount_minor is not None:
+                raise ValueError("amount_xof_required")  # francs are sent as amount_xof, never as cents
+        else:
+            if self.method != "card":
+                raise ValueError("foreign_currency_needs_card")  # mobile money pays in francs
+            if self.amount_minor is None or self.amount_xof is not None:
+                raise ValueError("amount_minor_required")
+        return self
 
 
 class MessageModeration(Strict):
@@ -264,12 +282,21 @@ class PaidIn(Strict):
 
 
 class WebhookIn(BaseModel):
-    """What an aggregator tells us. Unknown fields are ignored (providers add fields); the signature covers the raw body."""
+    """What an aggregator tells us. Unknown fields are ignored (providers add fields); the signature covers the raw body.
+    A payment in francs says `amount_xof`; a card payment in another currency says `currency` and `amount_minor` (cents)."""
 
     event_id: str = Field(min_length=1, max_length=80)
     provider_ref: str = Field(min_length=1, max_length=80)
     status: Literal["succeeded", "failed"]
-    amount_xof: int = Field(gt=0)
+    amount_xof: int | None = Field(default=None, gt=0)
+    currency: Literal["XOF", "EUR", "USD"] | None = None
+    amount_minor: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _one_amount(self) -> "WebhookIn":
+        if self.amount_xof is None and self.amount_minor is None:
+            raise ValueError("amount_required")
+        return self
 
 
 # ---- quotes and invoices ---------------------------------------------------------------------------------------------------------------
@@ -343,3 +370,89 @@ class PayIn(Strict):
 
 class ClickIn(Strict):
     target: Literal[*CLICK_TARGETS]  # type: ignore[valid-type]
+
+
+# ---- seating chart ---------------------------------------------------------------------------------------------------------------------
+
+class TableIn(Strict):
+    name: str = Field(min_length=1, max_length=40)
+    capacity: int = Field(ge=1, le=40)
+
+    @field_validator("name")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class TablePatch(Strict):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    capacity: int | None = Field(default=None, ge=1, le=40)
+
+    @field_validator("name")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class AssignIn(Strict):
+    table_id: int | None = None
+
+
+class RuleIn(Strict):
+    kind: Literal["apart", "together"]
+    a_group: str = Field(min_length=1, max_length=40)
+    b_group: str = Field(min_length=1, max_length=40)
+
+    @field_validator("a_group", "b_group")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+    @model_validator(mode="after")
+    def _distinct(self) -> "RuleIn":
+        if (self.a_group or "").lower() == (self.b_group or "").lower():
+            raise ValueError("groups_must_differ")
+        return self
+
+
+class ItemIn(Strict):
+    name: str = Field(min_length=2, max_length=80)
+    note: str | None = Field(default=None, max_length=200)
+    target_xof: int = Field(ge=1000, le=100_000_000)
+
+    @field_validator("name", "note")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class ItemPatch(Strict):
+    name: str | None = Field(default=None, min_length=2, max_length=80)
+    note: str | None = Field(default=None, max_length=200)
+    target_xof: int | None = Field(default=None, ge=1000, le=100_000_000)
+
+    @field_validator("name", "note")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class AlbumStatusIn(Strict):
+    status: Literal["approved", "hidden"]
+
+
+class RideIn(Strict):
+    kind: Literal["offer", "request"]
+    area: str = Field(min_length=2, max_length=80)
+    seats: int = Field(default=1, ge=1, le=8)
+    leaves: str | None = Field(default=None, max_length=60)
+    note: str | None = Field(default=None, max_length=160)
+
+    @field_validator("area", "leaves", "note")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class RideContactIn(Strict):
+    seats: int = Field(default=1, ge=1, le=8)

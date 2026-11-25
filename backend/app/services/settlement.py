@@ -16,7 +16,7 @@ from app.models import Contribution, Event, Invoice, InvoicePayment, PaymentEven
 from app.services import audit
 
 
-async def settle(db: AsyncSession, *, provider: str, provider_event_id: str, provider_ref: str, status: str, amount_xof: int) -> str:
+async def settle(db: AsyncSession, *, provider: str, provider_event_id: str, provider_ref: str, status: str, amount_xof: int, amount_minor: int | None = None, currency: str | None = None) -> str:
     """Returns the outcome: duplicate | unknown_ref | applied | ignored | mismatch. Caller commits."""
     first = await db.scalar(insert(PaymentEvent).values(provider=provider, provider_event_id=provider_event_id, outcome="received")
                             .on_conflict_do_nothing(constraint="uq_payment_event").returning(PaymentEvent.id))
@@ -43,13 +43,19 @@ async def settle(db: AsyncSession, *, provider: str, provider_event_id: str, pro
             return "applied"
         pe.outcome = "ignored"
         return "ignored"
-    if amount_xof != c.amount_xof:
+    # The provider must report what we asked it to charge: francs for a franc payment, the donor's own currency and cents for a card in EUR or USD.
+    if c.currency != "XOF":
+        matches = amount_minor == c.amount_minor and (currency or c.currency) == c.currency
+    else:
+        matches = amount_xof == c.amount_xof and currency in (None, "XOF")
+    if not matches:
         c.status = "disputed"
-        audit.record(db, actor=actor, action="contribution.amount_mismatch", event_id=c.event_id, entity="contribution", entity_id=c.id, expected=c.amount_xof, got=amount_xof)
+        audit.record(db, actor=actor, action="contribution.amount_mismatch", event_id=c.event_id, entity="contribution", entity_id=c.id, expected=c.amount_minor if c.currency != "XOF" else c.amount_xof, got=amount_minor if c.currency != "XOF" else amount_xof, currency=c.currency)
         pe.outcome = "mismatch"
         return "mismatch"
     event = await db.get(Event, c.event_id)
-    c.status, c.fee_xof, c.completed_at = "succeeded", commission(event.kind, c.amount_xof), datetime.now().astimezone()
+    surcharge = c.amount_xof * get_settings().card_extra_bps // 10_000 if c.method == "card" else 0  # what a card costs: shown to the family in the ledger
+    c.status, c.fee_xof, c.completed_at = "succeeded", min(c.amount_xof, commission(event.kind, c.amount_xof) + surcharge), datetime.now().astimezone()
     audit.record(db, actor=actor, action="contribution.succeeded", event_id=c.event_id, entity="contribution", entity_id=c.id, amount=c.amount_xof)
     pe.outcome = "applied"
     return "applied"

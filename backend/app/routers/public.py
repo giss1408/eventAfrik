@@ -15,7 +15,7 @@ from app.errors import BadRequest, Conflict, NotFound
 from app.kinds import TONE
 from app.models import Contribution, Event, EventSession, Guest
 from app.schemas import ClickIn, ContributionIn, RsvpIn
-from app.services import audit, ledger, payments, settlement
+from app.services import audit, fx, ledger, payments, settlement
 
 router = APIRouter(prefix="/v1/public", tags=["public"])
 _REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -40,11 +40,18 @@ async def _page(db: AsyncSession, e: Event) -> dict:
     out = {
         "slug": e.slug, "kind": e.kind, "tone": TONE[e.kind], "title": e.title, "host_names": e.host_names, "description": e.description,
         "starts_on": e.starts_on, "death_date": e.death_date if e.kind == "funeral" else None, "city": e.city, "country": e.country, "status": e.status,
-        "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0, "music": e.music,
+        "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0, "music": e.music, "album_mode": e.album_mode,
         "sessions": [{"id": s.id, "label": s.label, "starts_at": s.starts_at, "ends_at": s.ends_at, "venue_name": s.venue_name, "address": s.address,
                       "lat": s.lat, "lng": s.lng, "maps_url": _maps(s.lat, s.lng)} for s in await _sessions(db, e.id)],
         "cagnotte": {"enabled": e.cagnotte_enabled and e.status == "published", "goal_xof": e.cagnotte_goal_xof if e.kind != "funeral" else None},
     }
+    st = get_settings()
+    out["payment_options"] = {"mobile_money": True, "card": st.card_enabled, "currencies": list(fx.SUPPORTED) if st.card_enabled else ["XOF"], "rates": fx.rates() if st.card_enabled else {}, "card_extra_pct": st.card_extra_bps / 100}
+    out["ussd"] = {"service_code": st.ussd_service_code, "code": e.ussd_code} if st.ussd_secret and e.ussd_code and e.cagnotte_enabled else None
+    if TONE[e.kind] != "hommage":
+        from app.routers.registry import public_items
+
+        out["registry"] = await public_items(db, e.id)
     if e.cagnotte_enabled and e.show_total_public:
         n, gross = await ledger.public_total(db, e.id)
         out["cagnotte"].update(count=n, total_xof=gross)
@@ -158,7 +165,8 @@ def _ref() -> str:
 
 
 def contribution_out(c: Contribution, e: Event) -> dict:
-    out = {"ref": c.public_ref, "status": c.status, "amount_xof": c.amount_xof, "event": {"title": e.title, "host_names": e.host_names, "kind": e.kind, "tone": TONE[e.kind]},
+    out = {"ref": c.public_ref, "status": c.status, "amount_xof": c.amount_xof, "currency": c.currency, "method": c.method,
+           **({"original": {"currency": c.currency, "amount_minor": c.amount_minor, "rate": float(c.fx_rate)}} if c.currency != "XOF" else {}), "event": {"title": e.title, "host_names": e.host_names, "kind": e.kind, "tone": TONE[e.kind]},
            "created_at": c.created_at, "completed_at": c.completed_at}
     if c.status == "succeeded":  # the receipt: number, payer's own name if she gave one, amount, date. The family's ledger is separate.
         out["receipt"] = {"number": f"EA-{c.public_ref[:8]}", "donor_name": c.donor_name, "amount_xof": c.amount_xof, "currency": "XOF", "paid_at": c.completed_at}
@@ -171,25 +179,38 @@ async def contribute(slug: str, body: ContributionIn, request: Request, idempote
     e = await _published(db, slug)
     if e.status != "published" or not e.cagnotte_enabled:
         raise Conflict("cagnotte_closed", "La cagnotte n'accepte plus de contributions.")
-    if not (s.contribution_min_xof <= body.amount_xof <= s.contribution_max_xof):
+    if (body.currency != "XOF" or body.method == "card") and not s.card_enabled:
+        raise Conflict("card_unavailable", "Le paiement par carte n'est pas disponible pour le moment.")
+    amount_xof = fx.to_xof(body.currency, body.amount_minor) if body.currency != "XOF" else body.amount_xof
+    if not (s.contribution_min_xof <= amount_xof <= s.contribution_max_xof):
         raise BadRequest("amount_out_of_range", f"Le montant doit être entre {s.contribution_min_xof} et {s.contribution_max_xof} FCFA.")
     if idempotency_key:  # a double tap or a retry returns the same contribution instead of charging twice
         prior = await db.scalar(select(Contribution).where(Contribution.event_id == e.id, Contribution.idempotency_key == idempotency_key))
         if prior is not None:
-            if prior.amount_xof != body.amount_xof:
+            if prior.amount_xof != amount_xof:
                 raise Conflict("idempotency_key_reused")
             return {**contribution_out(prior, e), "pay_url": None}
     ip = security.keyed_hash(request.client.host if request.client else "unknown", "ip")
     recent = await db.scalar(select(func.count()).select_from(Contribution).where(Contribution.ip_hash == ip, Contribution.created_at > func.now() - timedelta(hours=1)))
     if recent >= s.contributions_per_ip_hour:
         raise BadRequest("too_many_attempts", "Trop de tentatives. Réessayez plus tard.")
+    item = None
+    if body.item_id is not None:
+        from app.models import RegistryItem
+        from app.routers.registry import funded
+
+        item = await db.scalar(select(RegistryItem).where(RegistryItem.id == body.item_id, RegistryItem.event_id == e.id))
+        if item is None or TONE[e.kind] == "hommage":
+            raise NotFound()
+        if (await funded(db, item.id))[1] >= item.target_xof:
+            raise Conflict("item_funded", "Ce cadeau est déjà entièrement financé. Merci !")
     anonymous = body.anonymous if body.anonymous is not None else TONE[e.kind] == "hommage"
     msg = body.message
     c = Contribution(
-        event_id=e.id, public_ref=_ref(), is_anonymous=anonymous, show_amount=body.show_amount and not anonymous, amount_xof=body.amount_xof, provider=s.payment_provider if s.payment_mode == "live" else "sandbox",
+        event_id=e.id, public_ref=_ref(), is_anonymous=anonymous, show_amount=body.show_amount and not anonymous, amount_xof=amount_xof, currency=body.currency, amount_minor=body.amount_minor, fx_rate=float(fx.rate(body.currency)) if body.currency != "XOF" else None, method=body.method, provider=s.payment_provider if s.payment_mode == "live" else "sandbox",
         donor_name=None if anonymous else body.donor_name, message=msg, message_status="none" if not msg else ("pending" if TONE[e.kind] == "hommage" else "approved"),
         donor_phone_hash=security.phone_hash(body.donor_phone) if body.donor_phone else None, donor_phone_enc=security.encrypt(body.donor_phone) if body.donor_phone else None,
-        idempotency_key=idempotency_key, ip_hash=ip,
+        idempotency_key=idempotency_key, ip_hash=ip, item_id=item.id if item else None,
     )
     db.add(c)
     try:
@@ -197,7 +218,7 @@ async def contribute(slug: str, body: ContributionIn, request: Request, idempote
     except IntegrityError:
         await db.rollback()
         raise Conflict("duplicate_request") from None
-    charge = await payments.get_provider().charge(public_ref=c.public_ref, amount_xof=c.amount_xof, donor_phone=body.donor_phone)  # raises Unavailable: nothing is kept
+    charge = await payments.get_provider(body.method).charge(public_ref=c.public_ref, amount_xof=c.amount_xof, donor_phone=body.donor_phone, currency=c.currency, amount_minor=c.amount_minor, method=c.method)  # raises Unavailable: nothing is kept
     c.provider_ref = charge.provider_ref
     audit.record(db, actor="public", action="contribution.created", event_id=e.id, entity="contribution", entity_id=c.id, amount=c.amount_xof)
     await db.commit()
@@ -227,7 +248,7 @@ async def sandbox_settle(ref: str, db: AsyncSession = Depends(get_session)) -> d
     c, e = await _contribution(db, ref)
     if c.provider != "sandbox":
         raise NotFound()
-    await settlement.settle(db, provider="sandbox", provider_event_id=f"sbx-evt-{c.public_ref}", provider_ref=c.provider_ref, status="succeeded", amount_xof=c.amount_xof)
+    await settlement.settle(db, provider="sandbox", provider_event_id=f"sbx-evt-{c.public_ref}", provider_ref=c.provider_ref, status="succeeded", amount_xof=c.amount_xof, amount_minor=c.amount_minor, currency=c.currency)
     await db.commit()
     await db.refresh(c)
     return contribution_out(c, e)

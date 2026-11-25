@@ -15,7 +15,7 @@ from app.db import get_session
 from app.deps import Me, current_me
 from app.errors import NotFound
 from app.kinds import TONE
-from app.models import Event, Guest
+from app.models import Event, Guest, Ride, RideContact
 from app.schemas import GuestPatch, GuestsBulkIn
 from app.services import access, audit, ledger
 
@@ -193,6 +193,10 @@ async def stats(event_id: int, m: Me = Depends(current_me), db: AsyncSession = D
         "guests": sum(v["guests"] for v in by.values()), "invited": invited, "opened": opened,
         "expected_people": by.get("yes", {}).get("confirmed_people", 0),
     }
+    offers = await db.scalar(select(func.count()).select_from(Ride).where(Ride.event_id == event_id, Ride.status == "open", Ride.kind == "offer"))
+    requests = await db.scalar(select(func.count()).select_from(Ride).where(Ride.event_id == event_id, Ride.status == "open", Ride.kind == "request"))
+    matched = await db.scalar(select(func.count()).select_from(RideContact).join(Ride, Ride.id == RideContact.ride_id).where(Ride.event_id == event_id, RideContact.status == "accepted"))
+    out["carpool"] = {"offers": offers, "requests": requests, "matched": matched}
     if a.member.role in access.MONEY_VIEW and a.event.cagnotte_enabled:
         b = await ledger.balance(db, event_id)
         out["cagnotte"] = {"contributions": b["contributions"], "gross_xof": b["gross_xof"], "available_xof": b["available_xof"]}

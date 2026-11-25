@@ -18,6 +18,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     LargeBinary,
     String,
     Text,
@@ -74,6 +75,8 @@ class Event(Base):
     show_total_public: Mapped[bool] = mapped_column(Boolean, default=True)
     card_template: Mapped[str] = mapped_column(String(16), default="indigo")
     music: Mapped[str | None] = mapped_column(String(16))  # None = silence
+    ussd_code: Mapped[str | None] = mapped_column(String(8), unique=True)  # what a guest types after dialling the USSD service code
+    album_mode: Mapped[str] = mapped_column(String(10), default="off")  # off | open (photos appear at once) | moderated (the organizers approve first)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # set by the eventAfrik team after checking the committee
     photo: Mapped[bytes | None] = mapped_column(LargeBinary)  # the couple, the family, the person honoured: a small WebP (the browser shrinks it before sending)
     photo_type: Mapped[str | None] = mapped_column(String(12))
@@ -150,6 +153,7 @@ class Guest(Base):
     first_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     open_count: Mapped[int] = mapped_column(Integer, default=0)
+    table_id: Mapped[int | None] = mapped_column(ForeignKey("seat_table.id", ondelete="SET NULL"), index=True)
     clicks: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # {"rsvp": 2, "gift": 1, "map": 3, "calendar": 0}
     created_at: Mapped[datetime] = _ts()
 
@@ -179,11 +183,16 @@ class Contribution(Base):
     message: Mapped[str | None] = mapped_column(String(500))
     message_status: Mapped[str] = mapped_column(String(10), default="none")
     amount_xof: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(3), default="XOF")  # what the donor pays in; the ledger always works in francs (amount_xof)
+    amount_minor: Mapped[int | None] = mapped_column(BigInteger)  # the donor's amount in cents (EUR, USD); None for francs
+    fx_rate: Mapped[float | None] = mapped_column(Numeric(18, 6))  # francs per unit of that currency, frozen at the moment of the payment
+    method: Mapped[str] = mapped_column(String(12), default="mobile_money")  # mobile_money | card | ussd
     fee_xof: Mapped[int] = mapped_column(BigInteger, default=0)
     status: Mapped[str] = mapped_column(String(10), default="pending")
     provider: Mapped[str] = mapped_column(String(20))
     provider_ref: Mapped[str | None] = mapped_column(String(80))
     idempotency_key: Mapped[str | None] = mapped_column(String(64))
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("registry_item.id", name="fk_contribution_item"), index=True)  # a gift of the registry this money is for
     ip_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = _ts()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -385,3 +394,95 @@ class InvoicePayment(Base):
     ip_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = _ts()
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SeatTable(Base):
+    __tablename__ = "seat_table"
+    __table_args__ = (CheckConstraint("capacity between 1 and 40", name="ck_table_capacity"), UniqueConstraint("event_id", "name", name="uq_table_name"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    capacity: Mapped[int] = mapped_column(Integer)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class SeatRule(Base):
+    """A known tension or wish between two GROUPS of guests (the label the organizer gave: 'Famille Koné', 'Collègues'). apart = never at the same table."""
+
+    __tablename__ = "seat_rule"
+    __table_args__ = (
+        CheckConstraint("kind in ('apart','together')", name="ck_rule_kind"),
+        CheckConstraint("a_group <> b_group", name="ck_rule_distinct"),
+        UniqueConstraint("event_id", "kind", "a_group", "b_group", name="uq_rule"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    a_group: Mapped[str] = mapped_column(String(40))
+    b_group: Mapped[str] = mapped_column(String(40))
+
+
+class RegistryItem(Base):
+    """A gift on the wedding registry: guests either pledge to give it themselves (reserve) or put money towards it (a contribution with this item)."""
+
+    __tablename__ = "registry_item"
+    __table_args__ = (CheckConstraint("target_xof between 1000 and 100000000", name="ck_item_target"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    note: Mapped[str | None] = mapped_column(String(200))
+    target_xof: Mapped[int] = mapped_column(BigInteger)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    reserved_by_guest_id: Mapped[int | None] = mapped_column(ForeignKey("guest.id", name="fk_item_reserved_by", ondelete="SET NULL"))
+    reserved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
+
+
+class AlbumPhoto(Base):
+    """A guest's photo of the day. Two small images sent by her phone (a thumbnail and the picture, both already shrunk and stripped of metadata by the browser)."""
+
+    __tablename__ = "album_photo"
+    __table_args__ = (CheckConstraint("status in ('pending','approved','hidden')", name="ck_album_status"), Index("ix_album_event_status", "event_id", "status"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"))
+    guest_id: Mapped[int | None] = mapped_column(ForeignKey("guest.id", name="fk_album_guest", ondelete="SET NULL"), index=True)  # None: uploaded by the organizers
+    uploader_name: Mapped[str] = mapped_column(String(80))
+    caption: Mapped[str | None] = mapped_column(String(120))
+    thumb: Mapped[bytes] = mapped_column(LargeBinary)
+    full: Mapped[bytes] = mapped_column(LargeBinary)
+    thumb_type: Mapped[str] = mapped_column(String(12))
+    full_type: Mapped[str] = mapped_column(String(12))
+    status: Mapped[str] = mapped_column(String(10), default="approved")
+    created_at: Mapped[datetime] = _ts()
+
+
+class Ride(Base):
+    """A carpool: a guest offers seats or asks for a lift, for a neighbourhood and a rough time. Phone numbers stay hidden until the driver accepts a request."""
+
+    __tablename__ = "ride"
+    __table_args__ = (CheckConstraint("kind in ('offer','request')", name="ck_ride_kind"), CheckConstraint("seats between 1 and 8", name="ck_ride_seats"), CheckConstraint("status in ('open','closed')", name="ck_ride_status"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id", ondelete="CASCADE"), index=True)
+    guest_id: Mapped[int] = mapped_column(ForeignKey("guest.id", name="fk_ride_guest", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(8))
+    area: Mapped[str] = mapped_column(String(80))
+    seats: Mapped[int] = mapped_column(Integer)
+    leaves: Mapped[str | None] = mapped_column(String(60))
+    note: Mapped[str | None] = mapped_column(String(160))
+    status: Mapped[str] = mapped_column(String(8), default="open")
+    created_at: Mapped[datetime] = _ts()
+
+
+class RideContact(Base):
+    __tablename__ = "ride_contact"
+    __table_args__ = (
+        UniqueConstraint("ride_id", "guest_id", name="uq_ride_contact"),
+        CheckConstraint("status in ('pending','accepted','declined')", name="ck_contact_status"),
+        CheckConstraint("seats between 1 and 8", name="ck_contact_seats"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ride_id: Mapped[int] = mapped_column(ForeignKey("ride.id", ondelete="CASCADE"), index=True)
+    guest_id: Mapped[int] = mapped_column(ForeignKey("guest.id", name="fk_contact_guest", ondelete="CASCADE"), index=True)
+    seats: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = _ts()

@@ -21,19 +21,21 @@ class Charge:
 class PaymentProvider(Protocol):
     name: str
 
-    async def charge(self, *, public_ref: str, amount_xof: int, donor_phone: str | None) -> Charge: ...
+    async def charge(self, *, public_ref: str, amount_xof: int, donor_phone: str | None, currency: str = "XOF", amount_minor: int | None = None, method: str = "mobile_money") -> Charge: ...
 
 
 class SandboxProvider:
     name = "sandbox"
 
-    async def charge(self, *, public_ref: str, amount_xof: int, donor_phone: str | None) -> Charge:
+    async def charge(self, *, public_ref: str, amount_xof: int, donor_phone: str | None, currency: str = "XOF", amount_minor: int | None = None, method: str = "mobile_money") -> Charge:
         return Charge(provider_ref=f"sbx_{public_ref}")
 
 
-def get_provider() -> PaymentProvider:
+def get_provider(method: str = "mobile_money") -> PaymentProvider:
     s = get_settings()
     if s.payment_mode == "sandbox":
         return SandboxProvider()
+    if method == "card" and not s.card_provider:
+        raise Unavailable("card_not_configured", "Le paiement par carte n'est pas encore disponible.")
     # A real adapter is registered here when the aggregator contract is signed (owner decision, see docs/payments.md).
     raise Unavailable("payment_provider_not_configured")

@@ -31,6 +31,6 @@ async def payment_webhook(provider: str, request: Request, x_signature: str | No
         w = WebhookIn.model_validate_json(body)
     except ValidationError:
         raise BadRequest("bad_payload") from None
-    outcome = await settlement.settle(db, provider=provider, provider_event_id=w.event_id, provider_ref=w.provider_ref, status=w.status, amount_xof=w.amount_xof)
+    outcome = await settlement.settle(db, provider=provider, provider_event_id=w.event_id, provider_ref=w.provider_ref, status=w.status, amount_xof=w.amount_xof or 0, amount_minor=w.amount_minor, currency=w.currency)
     await db.commit()
     return {"outcome": outcome}  # 200 for duplicates and unknown refs too: the provider must stop retrying

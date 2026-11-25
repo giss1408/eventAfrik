@@ -260,10 +260,10 @@ def live(monkeypatch):
     class Fake:
         name = "hub2"
 
-        async def charge(self, *, public_ref, amount_xof, donor_phone):
+        async def charge(self, *, public_ref, amount_xof, donor_phone, **kw):
             return payments.Charge(provider_ref=f"h2_{public_ref}", pay_url="https://pay.example/x")
 
-    monkeypatch.setattr(payments, "get_provider", lambda: Fake())
+    monkeypatch.setattr(payments, "get_provider", lambda *a, **k: Fake())
 
 
 async def hook(client, payload: dict, sig=True):

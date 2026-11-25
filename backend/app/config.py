@@ -46,6 +46,18 @@ class Settings(BaseSettings):
     withdrawal_min_xof: int = 1_000
     vendor_commission_bps: int = 800  # 8 % of what a client pays a vendor through the platform; cash recorded by the vendor carries none
     deal_max_total_xof: int = 1_000_000_000
+
+    # Currencies. EUR/XOF is a fixed peg (655.957, the CFA franc's anchor); USD floats, so its rate is SET HERE by the team and kept current (a wrong USD rate
+    # shortchanges or overpays the family): FX_USD_XOF is bounded to catch a typo. Card payments add a surcharge (card_extra_bps) on top of the usual commission.
+    fx_eur_xof: float = 655.957
+    fx_usd_xof: float = 600.0
+    card_extra_bps: int = 300
+    card_provider: str = ""  # the card aggregator's name once a live adapter exists; empty = cards only in the sandbox
+
+    # USSD (guests without internet): the operator or aggregator posts each menu step to /v1/ussd/<this secret>. Empty = USSD is off (the route does not exist).
+    ussd_secret: str = ""
+    ussd_service_code: str = "*384*55#"  # what guests dial: assigned by the operator, shown on invitations
+    ussd_sandbox_autosettle: bool = True  # outside production with the sandbox provider: a USSD payment is confirmed at once (stands in for the operator's approval)
     scheduler: bool | None = None
 
     @field_validator("field_encryption_key", "hash_key")
@@ -56,6 +68,20 @@ class Settings(BaseSettings):
             return base64.b64encode(bytes.fromhex(v)).decode()
         if len(base64.b64decode(v)) != 32:
             raise ValueError("must be 32 random bytes (base64) or 64 hex characters")
+        return v
+
+    @field_validator("fx_usd_xof")
+    @classmethod
+    def _usd(cls, v: float) -> float:
+        if not (300 <= v <= 1500):
+            raise ValueError("fx_usd_xof looks wrong (expected 300 to 1500 FCFA per dollar)")
+        return v
+
+    @field_validator("ussd_secret")
+    @classmethod
+    def _ussd(cls, v: str) -> str:
+        if v and len(v) < 24:
+            raise ValueError("ussd_secret must be at least 24 characters (it is the only key to the USSD route)")
         return v
 
     @field_validator("database_url")
@@ -104,6 +130,10 @@ class Settings(BaseSettings):
     @property
     def scheduler_on(self) -> bool:
         return self.scheduler if self.scheduler is not None else self.env in ("staging", "prod", "dev")
+
+    @property
+    def card_enabled(self) -> bool:
+        return self.sandbox_enabled or bool(self.card_provider)
 
     @property
     def sandbox_enabled(self) -> bool:

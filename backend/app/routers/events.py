@@ -18,6 +18,7 @@ from app.kinds import DEFAULT_TEMPLATE, TONE, music_ok, template_ok
 from app.models import Event, EventMember, EventSession
 from app.schemas import EventIn, EventPatch, MemberIn, SessionIn
 from app.services import access, audit
+from app.services.ussd_code import ensure_code
 
 router = APIRouter(prefix="/v1", tags=["events"])
 
@@ -35,7 +36,7 @@ def event_out(e: Event, role: str | None = None, sessions: list[EventSession] | 
         "id": e.id, "slug": e.slug, "kind": e.kind, "tone": TONE[e.kind], "title": e.title, "host_names": e.host_names, "description": e.description,
         "starts_on": e.starts_on, "death_date": e.death_date, "city": e.city, "country": e.country, "status": e.status,
         "cagnotte_enabled": e.cagnotte_enabled, "cagnotte_goal_xof": e.cagnotte_goal_xof, "show_total_public": e.show_total_public,
-        "public_url": event_url(e), "my_role": role, "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0, "music": e.music,
+        "public_url": event_url(e), "my_role": role, "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0, "music": e.music, "album_mode": e.album_mode, "ussd_code": e.ussd_code,
     }
     if sessions is not None:
         out["sessions"] = [session_out(s) for s in sessions]
@@ -98,6 +99,8 @@ async def patch_event(event_id: int, body: EventPatch, m: Me = Depends(current_m
         raise BadRequest("template_not_for_this_event", "Ce modèle n'est pas disponible pour ce type d'événement.")
     if changes.get("card_template") is None:
         changes.pop("card_template", None)
+    if changes.get("album_mode") is None:
+        changes.pop("album_mode", None)
     if changes.pop("clear_music", False):
         changes["music"] = None
     elif changes.get("music") is None:
@@ -122,6 +125,8 @@ async def publish(event_id: int, m: Me = Depends(current_me), db: AsyncSession =
     if not sessions and not a.event.starts_on:
         raise BadRequest("needs_date_or_session", "Ajoutez une date ou au moins une cérémonie avant de publier.")
     a.event.status = "published"
+    if a.event.cagnotte_enabled:
+        await ensure_code(db, a.event)  # the USSD code of the cagnotte exists from the day the page is public
     audit.record(db, actor=str(m.id), action="event.published", event_id=event_id, entity="event", entity_id=event_id)
     await db.commit()
     return event_out(a.event, a.member.role, sessions)
@@ -269,3 +274,13 @@ async def delete_photo(event_id: int, m: Me = Depends(current_me), db: AsyncSess
     audit.record(db, actor=str(m.id), action="event.photo_removed", event_id=event_id, entity="event", entity_id=event_id)
     await db.commit()
     return Response(status_code=204)
+
+
+@router.post("/events/{event_id}/ussd-code")
+async def make_ussd_code(event_id: int, m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> dict:
+    """For an event published before USSD existed: gives it its code (and keeps it: the same answer every time)."""
+    a = await access.load(db, m, event_id, access.EDIT)
+    _not_suspended(a.event)
+    code = await ensure_code(db, a.event)
+    await db.commit()
+    return {"ussd_code": code}
