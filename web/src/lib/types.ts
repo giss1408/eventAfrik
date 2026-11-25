@@ -24,6 +24,9 @@ export interface PublicEvent {
   city: string | null;
   country: "CI" | "CM" | "SN";
   status: "published" | "closed";
+  card_template: string;
+  verified: boolean;
+  photo_ver: number;
   sessions: Session[];
   cagnotte: { enabled: boolean; goal_xof: number | null; count?: number; total_xof?: number };
 }

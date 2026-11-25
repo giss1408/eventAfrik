@@ -51,6 +51,8 @@ function eventBody(form: FormData, creating: boolean) {
     cagnotte_enabled: form.get("cagnotte_enabled") === "on",
     show_total_public: form.get("show_total_public") === "on",
   };
+  const tpl = str(form.get("card_template"), 16);
+  if (tpl) body.card_template = tpl;
   if (kind === "funeral" || form.has("death_date")) body.death_date = opt(form.get("death_date"), 10);
   const goal = num(form.get("goal"));
   body.cagnotte_goal_xof = kind === "funeral" ? null : goal;
@@ -288,4 +290,16 @@ export async function cancelWithdrawalAction(id: number, withdrawalId: number, _
   }
   touch(id);
   return { ok: true };
+}
+
+/** Pick a template from the preview page, without opening the settings. */
+export async function chooseTemplateAction(id: number, template: string, _prev?: FormState, _form?: FormData): Promise<FormState> {
+  if (!/^[a-z]{3,16}$/.test(template)) return { error: "Modèle non valide." };
+  try {
+    await org(`/v1/events/${id}`, { method: "PATCH", json: { card_template: template } });
+  } catch (e) {
+    return fail(e);
+  }
+  touch(id);
+  return { ok: true, notice: "Modèle enregistré : vos invités le verront dès maintenant." };
 }

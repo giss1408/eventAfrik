@@ -56,3 +56,12 @@ Integer FCFA. Commission 2.5% on joyful events, 0 on funerals and corporate (con
 * PDF: the page itself prints to PDF (`@media print` keeps only the document). A server-generated PDF to attach to WhatsApp can wait for the first vendor who asks.
 * Not built: credit notes and refunds, recurring invoices, several deposits schedules, quotes in other currencies, attaching files, vendor payouts, a quote linked to an organizer's event (the client is just a name and a number for now), e-mail sending.
 * Legal: Côte d'Ivoire invoicing rules (mandatory mentions such as the vendor's tax number, RCCM, and certified invoicing for VAT payers) are NOT handled; the document is a commercial quote and receipt of payment, to be checked with the owner's accountant before vendors rely on it as a tax invoice.
+
+## Animated cards decisions (2026-11-25)
+* The card is HTML and CSS, not video: it personalises per guest (her name), weighs a few hundred KB, and the page behind the opening is already in the HTML, so link previews and crawlers read it and the opening can never trap a visitor.
+* Templates are a registry shared by the API rule, the picker, the preview and the Status picture. One tone per template: a funeral never wears a wedding card. The hommage cards use no pattern and no bounce; their one motion (flame, branch) is slow and stops for people who ask for less.
+* Customisation is deliberately bounded: a template, a photo, the organizer's words. Free colour pickers would let a card fail contrast or look wrong beside a funeral message.
+* The photo is stored in the database (a few hundred KB at most, one per event) and served through the site with a version in the address. Moving to object storage (Cloudflare R2) is for the photo album, where volume and moderation need it.
+* Face recognition for photo sorting is NOT planned: it is biometric data, Côte d'Ivoire's data-protection law and the privacy of minors at ceremonies make it risky. If wanted later: opt-in, a guest tags herself.
+* Click tracking counts four targets per guest and nothing else (no history, no address, no timing).
+* The "verified page" badge is the trust feature against fake death notices and fake fundraisers: it is only ever set by the team, and it is withdrawn when what was checked changes.

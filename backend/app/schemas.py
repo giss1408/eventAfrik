@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from regisse_kit.phone import InvalidPhone, normalize_ci_phone
 
 from app.config import get_settings
-from app.kinds import COUNTRIES, KINDS, PAYOUT_PROVIDERS, VENDOR_CATEGORIES
+from app.kinds import CLICK_TARGETS, COUNTRIES, KINDS, PAYOUT_PROVIDERS, VENDOR_CATEGORIES, template_ok
 
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
@@ -51,6 +51,7 @@ class EventIn(Strict):
     cagnotte_enabled: bool = True
     cagnotte_goal_xof: int | None = Field(default=None, gt=0, le=1_000_000_000)
     show_total_public: bool = True
+    card_template: str | None = Field(default=None, max_length=16)  # None: the tone's default
 
     @field_validator("title", "host_names", "description", "city")
     @classmethod
@@ -63,6 +64,8 @@ class EventIn(Strict):
             raise ValueError("death_date_only_for_funeral")
         if self.kind == "funeral" and self.cagnotte_goal_xof:
             raise ValueError("no_goal_for_funeral")  # a goal on condolence donations is not shown: dignity
+        if self.card_template is not None and not template_ok(self.kind, self.card_template):
+            raise ValueError("template_not_for_this_event")
         return self
 
 
@@ -76,6 +79,7 @@ class EventPatch(Strict):
     cagnotte_enabled: bool | None = None
     cagnotte_goal_xof: int | None = Field(default=None, gt=0, le=1_000_000_000)
     show_total_public: bool | None = None
+    card_template: str | None = Field(default=None, max_length=16)
 
     @field_validator("title", "host_names", "description", "city")
     @classmethod
@@ -330,3 +334,7 @@ class AcceptIn(Strict):
 
 class PayIn(Strict):
     kind: Literal["deposit", "balance"]
+
+
+class ClickIn(Strict):
+    target: Literal[*CLICK_TARGETS]  # type: ignore[valid-type]

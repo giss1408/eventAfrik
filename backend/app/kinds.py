@@ -29,3 +29,16 @@ def requesters(kind: str) -> tuple[str, ...]:
 
 def commission(kind: str, amount_xof: int) -> int:
     return amount_xof * COMMISSION_BPS.get(kind, 250) // 10_000
+
+
+# Card templates. Each belongs to ONE tone: a funeral can never wear a wedding card, and a wedding never a hommage one.
+TEMPLATES = {
+    "joyful": ("indigo", "kente", "wax", "ivoire"),
+    "hommage": ("sobre", "bougie", "olivier"),
+}
+DEFAULT_TEMPLATE = {"joyful": "indigo", "hommage": "sobre"}
+CLICK_TARGETS = ("rsvp", "gift", "map", "calendar")
+
+
+def template_ok(kind: str, template: str) -> bool:
+    return template in TEMPLATES[TONE[kind]]

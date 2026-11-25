@@ -18,6 +18,8 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const hommage = e.tone === "hommage";
   const answered = s.guests - s.rsvp.pending.guests;
   const pct = (n: number) => (s.guests ? Math.round((n / s.guests) * 100) : 0);
+  const clicks = s.clicks;
+  const clickTotal = clicks.rsvp + clicks.gift + clicks.map + clicks.calendar;
   const checklist = [
     { done: !!e.sessions?.length || !!e.starts_on, text: "Ajouter la date ou les cérémonies", href: `${base}/programme` },
     { done: s.guests > 0, text: "Ajouter vos invités", href: `${base}/invites` },
@@ -38,6 +40,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
             ))}
           </ul>
           <p className="hint">La page n&apos;est visible de personne tant que vous ne l&apos;avez pas publiée. Seule la date (ou une cérémonie) est indispensable.</p>
+          <div className="actions"><a className="btn btn-quiet btn-sm" href={`${base}/apercu`}>Voir un aperçu animé</a></div>
           {CAN.edit(e.my_role) && <ActionForm action={publishAction.bind(null, id)} submit="Publier la page" />}
         </section>
       )}
@@ -49,9 +52,17 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           <div className="actions">
             <CopyButton text={e.public_url} />
             <a className="btn btn-quiet btn-sm" href={e.public_url} target="_blank" rel="noopener noreferrer">Voir la page</a>
+            <a className="btn btn-quiet btn-sm" href={`${base}/apercu`}>Aperçu de l&apos;animation</a>
+            <a className="btn btn-quiet btn-sm" href={`${base}/statut.png`} download>Image pour mon statut WhatsApp</a>
           </div>
+          <p className="hint">Un statut WhatsApp ne peut pas contenir de lien : publiez l&apos;image et collez le lien de la page dans la légende.</p>
         </section>
       )}
+      {e.status === "published" && (e.verified ? (
+        <p className="msg msg-ok" role="status">✓ Page vérifiée par l&apos;équipe eventAfrik : vos invités voient le badge « Page vérifiée ».</p>
+      ) : hommage ? (
+        <p className="msg msg-info">Pour afficher le badge « Page vérifiée » (il rassure les donateurs), le chef de famille et le trésorier doivent être au comité et s&apos;être connectés avec leur propre numéro. L&apos;équipe eventAfrik vérifie ensuite la page.</p>
+      ) : null)}
       {e.status === "closed" && <p className="msg msg-info">L&apos;événement est clos : plus de réponses ni de contributions. La page reste consultable.</p>}
 
       <section>
@@ -59,6 +70,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
         <div className="tiles">
           <Tile label="Invités" value={s.guests} hint={s.guests ? `${s.invited} invitation${s.invited > 1 ? "s" : ""} envoyée${s.invited > 1 ? "s" : ""}, ${s.opened} ouverte${s.opened > 1 ? "s" : ""}` : "Aucun pour l'instant"} />
           <Tile label={hommage ? "Personnes présentes" : "Personnes attendues"} value={s.expected_people} hint={`${s.rsvp.yes.guests} réponse${s.rsvp.yes.guests > 1 ? "s" : ""} « oui »`} />
+          {(s.invited > 0 || clickTotal > 0) && <Tile label="Clics sur l'invitation" value={clickTotal} hint={`Itinéraire ${clicks.map} · Réponse ${clicks.rsvp} · ${hommage ? "Dons" : "Cagnotte"} ${clicks.gift} · Calendrier ${clicks.calendar}`} />}
           <Tile label="Réponses reçues" value={`${answered} sur ${s.guests}`} hint={s.rsvp.pending.guests ? `${s.rsvp.pending.guests} en attente` : s.guests ? "Tout le monde a répondu" : undefined} />
           {s.cagnotte && e.cagnotte_enabled && <Tile label={hommage ? "Dons reçus" : "Cagnotte"} value={fcfa(s.cagnotte.gross_xof)} hint={`${s.cagnotte.contributions} contribution${s.cagnotte.contributions > 1 ? "s" : ""} · disponible ${fcfa(s.cagnotte.available_xof)}`} />}
         </div>

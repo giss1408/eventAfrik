@@ -87,6 +87,22 @@ A vendor drafts a **devis**, sends it to her client on WhatsApp, the client acce
 
 Money rules: totals and deposit are computed on the server (VAT rounded half up, deposit rounded up); numbers `DV-2027-0001` / `FA-2027-0001` run per vendor and year and are never reused; an online payment settles only through the signed webhook, once, for the exact amount (otherwise `disputed`, credited to nobody); money that would take an invoice above its total is `disputed` too; commission 8 % on online payments (`EVA_VENDOR_COMMISSION_BPS`), none on recorded cash; a sent or accepted quote is never deleted.
 
+## Animated cards (invitation and hommage announcement)
+
+The card a guest opens from WhatsApp is a light web page, not a file: about 275 KB with its photo (budget 2 MB), readable on 3G.
+
+| Piece | What |
+|---|---|
+| Templates | joyful: **Indigo et safran**, **Kenté**, **Wax**, **Ivoire et or**; hommage: **Sobre**, **Bougie** (a candle that flickers), **Branche d'olivier** (drawn slowly). A template belongs to one tone, enforced by the API and the picker |
+| Opening | a tap-to-open reveal with the guest's name: the cloth parts (joyful) or a slow fade (hommage); once per visit; Escape or "Passer" skips it; still when the visitor asks for less motion; never hides the page for good (20 s fail-safe) |
+| Photo | the couple or the person honoured; the browser shrinks a phone picture to a WebP (about 90 KB, never above 300 KB) before sending; the server sniffs the real type (WebP, JPEG, PNG; never SVG) |
+| Preview | `/app/evenements/<id>/apercu`: exactly what guests see, with the opening, on a draft too; pick a template with one tap. Rendered outside the dashboard's shell so no dashboard style leaks in |
+| Click tracking | which links guests tapped (itinerary, RSVP, gift fund, calendar), counters only, capped, shown on the overview |
+| Status picture | `/app/evenements/<id>/statut.png`: 1080x1920 for the WhatsApp Status or Instagram (a Status cannot hold a link: paste it in the caption) |
+| Verified page | the team sets "Page vérifiée par eventAfrik" (`POST /v1/admin/events/{id}/verify`); a funeral needs its family lead AND treasurer to have signed in with their own numbers; changing the names, the title or the death date removes the badge |
+
+Not built: animated MP4 export, background music (needs licensed tracks), the photo in the WhatsApp link preview (the image generator cannot read WebP), face recognition (deliberately: biometric data).
+
 ## Run it
 
 ```

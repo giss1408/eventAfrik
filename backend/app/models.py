@@ -72,6 +72,11 @@ class Event(Base):
     cagnotte_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     cagnotte_goal_xof: Mapped[int | None] = mapped_column(BigInteger)
     show_total_public: Mapped[bool] = mapped_column(Boolean, default=True)
+    card_template: Mapped[str] = mapped_column(String(16), default="indigo")
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # set by the eventAfrik team after checking the committee
+    photo: Mapped[bytes | None] = mapped_column(LargeBinary)  # the couple, the family, the person honoured: a small WebP (the browser shrinks it before sending)
+    photo_type: Mapped[str | None] = mapped_column(String(12))
+    photo_ver: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = _ts()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), default=_now, onupdate=_now)
 
@@ -144,6 +149,7 @@ class Guest(Base):
     first_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     open_count: Mapped[int] = mapped_column(Integer, default=0)
+    clicks: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))  # {"rsvp": 2, "gift": 1, "map": 3, "calendar": 0}
     created_at: Mapped[datetime] = _ts()
 
 

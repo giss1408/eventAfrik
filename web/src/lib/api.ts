@@ -65,6 +65,7 @@ export const getCalendar = async (slug: string): Promise<string> => {
 };
 
 export const postOpen = (token: string) => call<void>(`/v1/public/invitations/${enc(token)}/open`, { method: "POST" });
+export const postClick = (token: string, target: string) => call<void>(`/v1/public/invitations/${enc(token)}/click`, { method: "POST", json: { target } });
 export const postRsvp = (token: string, body: unknown) => call<{ rsvp: string; rsvp_party: number }>(`/v1/public/invitations/${enc(token)}/rsvp`, { method: "POST", json: body });
 export const postContribution = (slug: string, body: unknown, idempotencyKey: string) =>
   call<ContributionView>(`/v1/public/events/${enc(slug)}/contributions`, { method: "POST", json: body, extra: { "idempotency-key": idempotencyKey } });

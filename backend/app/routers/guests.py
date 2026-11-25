@@ -40,6 +40,7 @@ def guest_out(g: Guest, e: Event | None = None) -> dict:
         "phone": mask_phone(security.decrypt(g.phone_enc)) if g.phone_enc else None,
         "rsvp": g.rsvp, "rsvp_party": g.rsvp_party, "rsvp_session_ids": g.rsvp_session_ids, "rsvp_note": g.rsvp_note, "rsvp_at": g.rsvp_at,
         "invited_at": g.invited_at, "first_opened_at": g.first_opened_at, "last_opened_at": g.last_opened_at, "open_count": g.open_count,
+        "clicks": g.clicks or {},
     }
     return out
 
@@ -182,7 +183,12 @@ async def stats(event_id: int, m: Me = Depends(current_me), db: AsyncSession = D
     rows = (await db.execute(select(Guest.rsvp, func.count(), func.coalesce(func.sum(Guest.rsvp_party), 0), func.coalesce(func.sum(Guest.party_size), 0)).where(Guest.event_id == event_id).group_by(Guest.rsvp))).all()
     by = {r: {"guests": n, "confirmed_people": int(p), "seats_offered": int(s)} for r, n, p, s in rows}
     invited, opened = (await db.execute(select(func.count(Guest.invited_at), func.count(Guest.first_opened_at)).where(Guest.event_id == event_id))).one()
+    clicks: dict[str, int] = {}
+    for (c,) in (await db.execute(select(Guest.clicks).where(Guest.event_id == event_id))).all():
+        for k, v in (c or {}).items():
+            clicks[k] = clicks.get(k, 0) + int(v)
     out = {
+        "clicks": {k: clicks.get(k, 0) for k in ("rsvp", "gift", "map", "calendar")},
         "rsvp": {k: by.get(k, {"guests": 0, "confirmed_people": 0, "seats_offered": 0}) for k in ("pending", "yes", "maybe", "no")},
         "guests": sum(v["guests"] for v in by.values()), "invited": invited, "opened": opened,
         "expected_people": by.get("yes", {}).get("confirmed_people", 0),

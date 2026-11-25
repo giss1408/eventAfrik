@@ -12,7 +12,7 @@ from app import security
 from app.db import get_session
 from app.deps import AdminMe, current_admin
 from app.errors import BadRequest, Conflict, NotFound
-from app.models import Event, Vendor, Withdrawal
+from app.models import Event, EventMember, Vendor, Withdrawal
 from app.schemas import PaidIn, Strict
 from app.services import audit
 from pydantic import Field
@@ -71,6 +71,37 @@ async def restore_event(event_id: int, a: AdminMe = Depends(current_admin), db: 
     audit.record(db, actor=f"admin:{a.id}", action="event.restored", event_id=e.id, entity="event", entity_id=e.id)
     await db.commit()
     return {"id": e.id, "status": e.status}
+
+
+@router.post("/events/{event_id}/verify")
+async def verify_event(event_id: int, a: AdminMe = Depends(current_admin), db: AsyncSession = Depends(get_session)) -> dict:
+    """The 'page vérifiée' badge. A funeral can only be verified once the family lead AND the treasurer have each signed in with their own number
+    (the two signatures that move the money exist for real); any event must be published. The check is the team's, the badge is public."""
+    e = await db.get(Event, event_id)
+    if e is None:
+        raise NotFound()
+    if e.status != "published":
+        raise Conflict("not_published", "Seul un événement publié peut être vérifié.")
+    if e.kind == "funeral":
+        active = {r for (r,) in (await db.execute(select(EventMember.role).where(EventMember.event_id == event_id, EventMember.status == "active", EventMember.person_id.is_not(None)))).all()}
+        missing = [r for r in ("lead", "treasurer") if r not in active]
+        if missing:
+            raise Conflict("committee_incomplete", "Le chef de famille et le trésorier doivent être au comité et s'être connectés avec leur propre numéro.")
+    e.verified_at = datetime.now().astimezone()
+    audit.record(db, actor=f"admin:{a.id}", action="event.verified", event_id=e.id, entity="event", entity_id=e.id)
+    await db.commit()
+    return {"id": e.id, "verified": True}
+
+
+@router.post("/events/{event_id}/unverify")
+async def unverify_event(event_id: int, a: AdminMe = Depends(current_admin), db: AsyncSession = Depends(get_session)) -> dict:
+    e = await db.get(Event, event_id)
+    if e is None:
+        raise NotFound()
+    e.verified_at = None
+    audit.record(db, actor=f"admin:{a.id}", action="event.unverified", event_id=e.id, entity="event", entity_id=e.id)
+    await db.commit()
+    return {"id": e.id, "verified": False}
 
 
 @router.get("/withdrawals")

@@ -1,7 +1,8 @@
+import { TrackedLink } from "@/components/TrackedLink";
 import { COPY, groupByDay, hour, tzOf } from "@/lib/format";
 import type { PublicEvent } from "@/lib/types";
 
-export function Programme({ event }: { event: PublicEvent }) {
+export function Programme({ event, token }: { event: PublicEvent; token?: string }) {
   if (!event.sessions.length) return null;
   const tz = tzOf(event.country);
   const days = groupByDay(event.sessions, tz);
@@ -20,7 +21,7 @@ export function Programme({ event }: { event: PublicEvent }) {
                     <p className="prog-label">{s.label}</p>
                     {(s.venue_name || s.address) && <p className="prog-where">{[s.venue_name, s.address].filter(Boolean).join(", ")}</p>}
                     {s.maps_url && (
-                      <a className="link" href={s.maps_url} target="_blank" rel="noopener noreferrer">Voir l&apos;itinéraire</a>
+                      <TrackedLink className="link" href={s.maps_url} track="map" token={token} target="_blank" rel="noopener noreferrer">Voir l&apos;itinéraire</TrackedLink>
                     )}
                   </div>
                 </li>
@@ -29,7 +30,7 @@ export function Programme({ event }: { event: PublicEvent }) {
           </div>
         ))}
         <p>
-          <a className="link" href={`/api/ics/${event.slug}`} download>Ajouter au calendrier</a>
+          <TrackedLink className="link" href={`/api/ics/${event.slug}`} download track="calendar" token={token}>Ajouter au calendrier</TrackedLink>
         </p>
       </div>
     </section>

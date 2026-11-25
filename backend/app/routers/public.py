@@ -14,7 +14,7 @@ from app.db import get_session
 from app.errors import BadRequest, Conflict, NotFound
 from app.kinds import TONE
 from app.models import Contribution, Event, EventSession, Guest
-from app.schemas import ContributionIn, RsvpIn
+from app.schemas import ClickIn, ContributionIn, RsvpIn
 from app.services import audit, ledger, payments, settlement
 
 router = APIRouter(prefix="/v1/public", tags=["public"])
@@ -40,6 +40,7 @@ async def _page(db: AsyncSession, e: Event) -> dict:
     out = {
         "slug": e.slug, "kind": e.kind, "tone": TONE[e.kind], "title": e.title, "host_names": e.host_names, "description": e.description,
         "starts_on": e.starts_on, "death_date": e.death_date if e.kind == "funeral" else None, "city": e.city, "country": e.country, "status": e.status,
+        "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0,
         "sessions": [{"id": s.id, "label": s.label, "starts_at": s.starts_at, "ends_at": s.ends_at, "venue_name": s.venue_name, "address": s.address,
                       "lat": s.lat, "lng": s.lng, "maps_url": _maps(s.lat, s.lng)} for s in await _sessions(db, e.id)],
         "cagnotte": {"enabled": e.cagnotte_enabled and e.status == "published", "goal_xof": e.cagnotte_goal_xof if e.kind != "funeral" else None},
@@ -48,6 +49,15 @@ async def _page(db: AsyncSession, e: Event) -> dict:
         n, gross = await ledger.public_total(db, e.id)
         out["cagnotte"].update(count=n, total_xof=gross)
     return out
+
+
+@router.get("/events/{slug}/photo")
+async def event_photo(slug: str, db: AsyncSession = Depends(get_session)) -> Response:
+    """The picture on the card. Cached by browsers for an hour (the address carries a version, so a new photo shows at once)."""
+    e = await _published(db, slug)
+    if not e.photo:
+        raise NotFound()
+    return Response(e.photo, media_type=e.photo_type or "image/webp", headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
 @router.get("/events/{slug}")
@@ -84,6 +94,17 @@ async def opened(token: str, db: AsyncSession = Depends(get_session)) -> Respons
     now = datetime.now(timezone.utc)
     g.first_opened_at = g.first_opened_at or now
     g.last_opened_at, g.open_count = now, g.open_count + 1
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/invitations/{token}/click", status_code=204)
+async def clicked(token: str, body: ClickIn, db: AsyncSession = Depends(get_session)) -> Response:
+    """Which buttons a guest taps (RSVP, gift fund, map, calendar), so the organizer knows what works. Counters only, capped: no history, no address."""
+    g = await _guest_by_token(db, token, lock=True)
+    counts = dict(g.clicks or {})
+    counts[body.target] = min(1000, int(counts.get(body.target, 0)) + 1)
+    g.clicks = counts
     await db.commit()
     return Response(status_code=204)
 

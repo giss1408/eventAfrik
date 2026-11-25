@@ -3,7 +3,7 @@
 import secrets
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from regisse_kit.phone import mask_phone, wa_link
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +14,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.deps import Me, current_me
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
-from app.kinds import TONE
+from app.kinds import DEFAULT_TEMPLATE, TONE, template_ok
 from app.models import Event, EventMember, EventSession
 from app.schemas import EventIn, EventPatch, MemberIn, SessionIn
 from app.services import access, audit
@@ -35,7 +35,7 @@ def event_out(e: Event, role: str | None = None, sessions: list[EventSession] | 
         "id": e.id, "slug": e.slug, "kind": e.kind, "tone": TONE[e.kind], "title": e.title, "host_names": e.host_names, "description": e.description,
         "starts_on": e.starts_on, "death_date": e.death_date, "city": e.city, "country": e.country, "status": e.status,
         "cagnotte_enabled": e.cagnotte_enabled, "cagnotte_goal_xof": e.cagnotte_goal_xof, "show_total_public": e.show_total_public,
-        "public_url": event_url(e), "my_role": role,
+        "public_url": event_url(e), "my_role": role, "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0,
     }
     if sessions is not None:
         out["sessions"] = [session_out(s) for s in sessions]
@@ -53,7 +53,9 @@ def _not_suspended(e: Event) -> None:
 
 @router.post("/events", status_code=201)
 async def create_event(body: EventIn, m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> dict:
-    e = Event(owner_id=m.id, slug=secrets.token_urlsafe(8).replace("_", "x").replace("-", "y"), **body.model_dump())
+    data = body.model_dump()
+    data["card_template"] = data.get("card_template") or DEFAULT_TEMPLATE[TONE[body.kind]]
+    e = Event(owner_id=m.id, slug=secrets.token_urlsafe(8).replace("_", "x").replace("-", "y"), **data)
     db.add(e)
     await db.flush()
     db.add(EventMember(event_id=e.id, person_id=m.id, phone_hash=m.person.phone_hash, phone_enc=security.encrypt(m.principal.phone_key[4:]), display_name=m.person.display_name, role="owner", status="active"))
@@ -92,8 +94,15 @@ async def patch_event(event_id: int, body: EventPatch, m: Me = Depends(current_m
         raise BadRequest("no_goal_for_funeral")
     if changes.get("death_date") and a.event.kind != "funeral":
         raise BadRequest("death_date_only_for_funeral")
+    if changes.get("card_template") is not None and not template_ok(a.event.kind, changes["card_template"]):
+        raise BadRequest("template_not_for_this_event", "Ce modèle n'est pas disponible pour ce type d'événement.")
+    if changes.get("card_template") is None:
+        changes.pop("card_template", None)
     for k, v in changes.items():
         setattr(a.event, k, v)
+    if a.event.verified_at and {"title", "host_names", "death_date"} & set(changes):  # what the team checked has changed: it must be checked again
+        a.event.verified_at = None
+        audit.record(db, actor="system", action="event.verification_reset", event_id=event_id, entity="event", entity_id=event_id)
     audit.record(db, actor=str(m.id), action="event.updated", event_id=event_id, entity="event", entity_id=event_id, fields=sorted(changes))
     await db.commit()
     return event_out(a.event, a.member.role, await _sessions(db, event_id))
@@ -208,5 +217,49 @@ async def remove_member(event_id: int, member_id: int, m: Me = Depends(current_m
         raise BadRequest("cannot_remove_owner")
     x.status = "removed"
     audit.record(db, actor=str(m.id), action="member.removed", event_id=event_id, entity="member", entity_id=x.id, role=x.role)
+    await db.commit()
+    return Response(status_code=204)
+
+
+# ---- the photo ------------------------------------------------------------------------------------------------------------------------
+
+MAX_PHOTO = 300_000  # bytes: the page must open on 3G, and a guest pays for her data
+
+
+def sniff_image(b: bytes) -> str | None:
+    """The type from the content, not from what the sender claims. WebP is what the browser makes; JPEG and PNG are accepted for old browsers."""
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "image/webp"
+    if b[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if b[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    return None
+
+
+@router.put("/events/{event_id}/photo")
+async def put_photo(event_id: int, request: Request, m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> dict:
+    a = await access.load(db, m, event_id, access.EDIT)
+    _not_suspended(a.event)
+    data = await request.body()
+    if not data:
+        raise BadRequest("empty_image", "Aucune image reçue.")
+    if len(data) > MAX_PHOTO:
+        raise BadRequest("image_too_large", "La photo est trop lourde (300 Ko au plus) : elle doit s'ouvrir vite sur un téléphone.")
+    kind = sniff_image(data)
+    if kind is None:
+        raise BadRequest("image_format", "Format non accepté : utilisez une photo WebP, JPEG ou PNG.")
+    a.event.photo, a.event.photo_type, a.event.photo_ver = data, kind, (a.event.photo_ver or 0) + 1
+    audit.record(db, actor=str(m.id), action="event.photo_set", event_id=event_id, entity="event", entity_id=event_id, bytes=len(data))
+    await db.commit()
+    return {"photo_ver": a.event.photo_ver, "bytes": len(data), "type": kind}
+
+
+@router.delete("/events/{event_id}/photo", status_code=204)
+async def delete_photo(event_id: int, m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> Response:
+    a = await access.load(db, m, event_id, access.EDIT)
+    a.event.photo = a.event.photo_type = None
+    a.event.photo_ver = (a.event.photo_ver or 0) + 1
+    audit.record(db, actor=str(m.id), action="event.photo_removed", event_id=event_id, entity="event", entity_id=event_id)
     await db.commit()
     return Response(status_code=204)

@@ -20,6 +20,9 @@ export interface OrgEvent {
   cagnotte_goal_xof: number | null;
   show_total_public: boolean;
   public_url: string;
+  card_template: string;
+  verified: boolean;
+  photo_ver: number;
   my_role: Role | null;
   sessions?: Session[];
 }
@@ -36,6 +39,7 @@ export interface GuestRow {
   invited_at: string | null;
   first_opened_at: string | null;
   open_count: number;
+  clicks?: Record<string, number>;
   link?: string;
   message?: string;
   whatsapp_link?: string | null;
@@ -47,6 +51,7 @@ export interface Stats {
   invited: number;
   opened: number;
   expected_people: number;
+  clicks: Record<"rsvp" | "gift" | "map" | "calendar", number>;
   cagnotte?: { contributions: number; gross_xof: number; available_xof: number };
 }
 

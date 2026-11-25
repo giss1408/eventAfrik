@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import "./cards.css";
 
 // Pages are rendered per request: the Content-Security-Policy nonce (src/proxy.ts) must be on every script, and invitations are never cached.
 export const dynamic = "force-dynamic";

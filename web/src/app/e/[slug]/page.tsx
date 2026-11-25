@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ContributeForm } from "@/components/ContributeForm";
+import { CardIntro } from "@/components/CardIntro";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
 import { OfflineCache } from "@/components/OfflineCache";
@@ -22,7 +23,9 @@ export default async function EventPage({ params }: Props) {
   const [event, wall] = await Promise.all([getEvent(slug), getContributors(slug)]);
   const open = event.status === "published";
   return (
-    <ToneShell tone={event.tone}>
+    <ToneShell tone={event.tone} card={event.card_template}>
+      <CardIntro photo={event.photo_ver > 0 ? `/api/photo/${event.slug}?v=${event.photo_ver}` : null} tone={event.tone} template={event.card_template} lead={event.tone === "hommage" ? "La famille vous informe du décès de" : "Vous êtes invité(e)"} names={event.host_names} when={headlineDate(event)}
+        openLabel={event.tone === "hommage" ? "Entrer" : "Ouvrir l'invitation"} storageKey={`intro:${event.slug}`} />
       <OfflineCache />
       <Hero event={event} closed={!open} />
       <main>

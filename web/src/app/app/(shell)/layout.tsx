@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import "../org.css";
+import "../../org.css";
 import { logoutAction } from "@/app/auth-actions";
 import { OrgShell } from "@/components/org/ui";
 import { getMe, requireSession } from "@/lib/org";

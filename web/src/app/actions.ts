@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { ApiError, postContribution, postOpen, postRsvp, postSandboxSettle } from "@/lib/api";
+import { ApiError, postClick, postContribution, postOpen, postRsvp, postSandboxSettle } from "@/lib/api";
 
 export interface FormState {
   ok?: boolean;
@@ -27,6 +27,14 @@ export async function openAction(token: string): Promise<void> {
   } catch {
     /* counting an opening must never disturb the guest */
   }
+}
+
+/** Which button a guest tapped. Best effort: it must never get in the way of the tap itself. */
+export async function trackClickAction(token: string, target: string): Promise<void> {
+  if (!TOKEN.test(token) || !["rsvp", "gift", "map", "calendar"].includes(target)) return;
+  try {
+    await postClick(token, target);
+  } catch {}
 }
 
 export async function rsvpAction(token: string, _prev: FormState, form: FormData): Promise<FormState> {

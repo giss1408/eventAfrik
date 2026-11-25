@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ContributeForm } from "@/components/ContributeForm";
+import { CardIntro } from "@/components/CardIntro";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
 import { OfflineCache } from "@/components/OfflineCache";
@@ -28,12 +29,14 @@ export default async function InvitationPage({ params }: Props) {
   const wall = await getContributors(event.slug);
   const open = event.status === "published";
   return (
-    <ToneShell tone={event.tone}>
+    <ToneShell tone={event.tone} card={event.card_template}>
+      <CardIntro photo={event.photo_ver > 0 ? `/api/photo/${event.slug}?v=${event.photo_ver}` : null} tone={event.tone} template={event.card_template} lead={event.tone === "hommage" ? `${inv.guest.display_name}, la famille vous informe du décès de` : `${inv.guest.display_name}, vous êtes invité(e)`}
+        names={event.host_names} when={headlineDate(event)} openLabel={event.tone === "hommage" ? "Entrer" : "Ouvrir mon invitation"} storageKey={`intro:${token.slice(0, 10)}`} />
       <OfflineCache />
       <OpenBeacon token={token} />
-      <Hero event={event} guestName={inv.guest.display_name} closed={!open} />
+      <Hero event={event} guestName={inv.guest.display_name} closed={!open} token={token} />
       <main>
-        <Programme event={event} />
+        <Programme event={event} token={token} />
         <RsvpForm token={token} invitation={inv} />
         {open && event.cagnotte.enabled && <ContributeForm event={event} />}
         <Wall event={event} data={wall} />
