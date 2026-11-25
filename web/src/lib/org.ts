@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { COOKIE_AT, authCall, claims } from "./auth-core";
-import type { Me, OrgEvent, Role } from "./org-types";
+import type { Me, OrgEvent, Role, Vendor } from "./org-types";
 
 const BASE = (process.env.API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -87,6 +87,16 @@ export async function requireSession(allowPasswordChange = false) {
 }
 
 export const getMe = cache(() => orgPage<Me>("/v1/me"));
+/** Her own vendor profile, or null when she has none yet (that is the normal first visit, not an error). */
+export const getMyVendor = cache(async (): Promise<Vendor | null> => {
+  try {
+    return await org<Vendor>("/v1/vendor/me");
+  } catch (e) {
+    if (e instanceof OrgError && e.status === 404) return null;
+    if (e instanceof OrgError && e.status === 401) redirect("/connexion");
+    throw e;
+  }
+});
 export const getEvent = cache((id: number) => orgPage<OrgEvent>(`/v1/events/${id}`));
 
 export const parseId = (raw: string): number => {

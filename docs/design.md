@@ -39,3 +39,11 @@ Integer FCFA. Commission 2.5% on joyful events, 0 on funerals and corporate (con
 * Times are typed in the event's country (CI and SN are UTC, CM is UTC+1; none uses daylight saving time) and sent with an explicit offset.
 * **Deploy note (`auth` client address).** `auth` takes the LAST `X-Forwarded-For` entry as the client when `AUTH_TRUSTED_PROXY_HOPS=1`. The site sends the guest's address as the only entry, which matches the current local setting. If the same `auth` also serves mobile apps through Caddy and Cloudflare (2 hops), the site must call `auth` through the public route like any client, or `auth` needs a per-caller rule; otherwise every web login would count as one address and share the login limit.
 * Not built: vendor dashboard (profile, availability calendar), team (platform admin) screens, language switch, drag and drop seating, push notifications.
+
+## Vendor dashboard decisions (2026-11-25)
+* One account, two hats: a vendor is an organizer with a vendor profile. The top bar shows "Espace prestataire" (or "Mon activité" once she has a profile) next to "Prestataires".
+* The calendar form sends only ticked days; the SERVER compares them with what is saved and changes the difference for the displayed month and for days that are not past. A forged form cannot touch another month or rewrite history.
+* Availability is "blocked days", not "free days": a vendor is assumed free unless she says otherwise. The directory's "libre le" filter is the API's `available_on`.
+* The API gained `GET /v1/vendor/me/blocked-dates` so a vendor can fill her calendar before the team has verified her (the public availability route only serves verified vendors).
+* The contact is a WhatsApp link built on the site with a ready message; the vendor's number is shown to signed-in organizers only through that link, and only after verification.
+* Not built: quotes and invoices (PDF, WhatsApp, payment link), orders and deposits, client history and reviews, sync with Google Calendar or iCal, vendor search by name, pagination beyond 30 results.

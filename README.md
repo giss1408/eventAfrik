@@ -61,6 +61,17 @@ Where an organizer works: `http://eventafrik.localhost:8080/connexion` (sign up 
 * **Forms keep what you typed** after an error (React 19 would clear them); passwords and codes are never put back.
 * Config: `AUTH_URL` and `API_URL` (private network). `AUTH_TRUSTED_PROXY_HOPS` at `auth` must count the site as the proxy that forwards the guest's address (single value in `X-Forwarded-For`), see `docs/design.md`.
 
+## Vendors on the web (`/app/prestataire`, `/app/prestataires`)
+
+| For | Page | What |
+|---|---|---|
+| A vendor | `/app/prestataire` | create the profile (trade, city, WhatsApp number, description); status shown (waiting for the team's check, verified, suspended); edit it |
+| A vendor | `/app/prestataire/calendrier` | month view: tick the days she is not available, one save per month; past days are locked |
+| An organizer | `/app/prestataires` | the directory of verified vendors: filter by trade, city, and **"libre le"** a date; a vendor who blocked that day is hidden |
+| An organizer | `/app/prestataires/<slug>` | the vendor's page: description, calendar (blocked days crossed out), one tap to a WhatsApp conversation with the message written |
+
+A vendor is an organizer with a profile (same account, same login). The team verifies or suspends a vendor through the admin API; until verified a vendor is invisible to everyone but herself.
+
 ## Run it
 
 ```

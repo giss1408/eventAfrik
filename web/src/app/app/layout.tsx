@@ -19,6 +19,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           {me && (
             <nav className="topnav" aria-label="Navigation principale">
               <Link href="/app">Mes événements</Link>
+              <Link href="/app/prestataires">Prestataires</Link>
+              <Link href="/app/prestataire">{me.vendor_slug ? "Mon activité" : "Espace prestataire"}</Link>
               <Link href="/app/profil">{me.display_name}</Link>
             </nav>
           )}

@@ -84,6 +84,14 @@ async def set_blocked(body: BlockedDatesIn, m: Me = Depends(current_me), db: Asy
     return {"blocked": await _blocked(db, v.id, *_range(None, date.today() + timedelta(days=MAX_RANGE_DAYS)))}
 
 
+@router.get("/vendor/me/blocked-dates")
+async def get_blocked(start: date | None = Query(default=None, alias="from"), end: date | None = Query(default=None, alias="to"), m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> dict:
+    """Her own calendar, whatever her verification status (the public availability route only serves verified vendors)."""
+    v = await _mine(db, m)
+    s_, e_ = _range(start, end)
+    return {"from": s_, "to": e_, "blocked": await _blocked(db, v.id, s_, e_)}
+
+
 async def _blocked(db: AsyncSession, vendor_id: int, start: date, end: date) -> list[date]:
     return [d for (d,) in (await db.execute(select(VendorBlockedDate.day).where(VendorBlockedDate.vendor_id == vendor_id, VendorBlockedDate.day.between(start, end)).order_by(VendorBlockedDate.day))).all()]
 

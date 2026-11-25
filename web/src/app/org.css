@@ -75,6 +75,25 @@ input.code { font-size: 1.6rem; letter-spacing: .5em; text-align: center; font-v
 .linkbox { background: var(--bg); border-radius: 8px; padding: .6rem .8rem; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
+/* ---- directory and calendar ---- */
+.searchbar { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); align-items: end; }
+.searchbar .btn { align-self: end; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cal { display: grid; gap: .6rem; max-width: 24rem; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cal-title { margin: 0 !important; font-size: 1.05rem !important; color: var(--text) !important; text-transform: capitalize; }
+.cal-off { opacity: .35; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; font-size: .78rem; font-weight: 600; color: var(--muted); padding-bottom: .2rem; }
+.cal-day { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-height: 2.6rem; border-radius: 9px; background: #fff; border: 1.5px solid var(--line); font-variant-numeric: tabular-nums; font-weight: 600; }
+.cal-past { color: #9aa0b6; background: #f1f2f7; }
+.cal-blocked { background: var(--danger-bg); border-color: #e3aaa4; color: var(--danger); text-decoration: line-through; }
+.cal-pick { cursor: pointer; }
+.cal-pick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.cal-pick.cal-past { cursor: not-allowed; }
+.cal-pick input:checked + span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; background: var(--danger-bg); color: var(--danger); text-decoration: line-through; box-shadow: inset 0 0 0 1.5px #e3aaa4; }
+.cal-pick:focus-within { outline: 3px solid var(--saffron); outline-offset: 2px; }
+
 /* ---- tabs ---- */
 .tabs { display: flex; gap: .25rem; overflow-x: auto; border-bottom: 2px solid var(--line); margin: .25rem 0 .25rem; scrollbar-width: none; }
 .tab { padding: .7rem .95rem; font-weight: 600; text-decoration: none; color: var(--muted) !important; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -2px; }

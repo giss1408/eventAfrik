@@ -62,3 +62,6 @@ export const COPY: Record<Tone, {
 };
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+/** A WhatsApp conversation with the message already written; the person only taps Send. */
+export const waLink = (phoneE164: string, text: string) => `https://wa.me/${phoneE164.replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;

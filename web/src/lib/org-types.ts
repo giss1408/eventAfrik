@@ -104,3 +104,14 @@ export interface Me {
   display_name: string;
   vendor_slug: string | null;
 }
+
+export interface Vendor {
+  slug: string;
+  business_name: string;
+  category: string;
+  city: string;
+  country: "CI" | "CM" | "SN";
+  description: string | null;
+  contact_phone: string;
+  status?: "pending" | "verified" | "suspended";
+}

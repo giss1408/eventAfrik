@@ -13,3 +13,9 @@ export const WD_STATUS: Record<string, [string, string]> = {
 };
 export const PROVIDER: Record<string, string> = { wave: "Wave", orange: "Orange Money", mtn: "MTN MoMo", moov: "Moov Money" };
 export const KIND: Record<string, string> = { wedding: "Mariage", baptism: "Baptême", ceremony: "Cérémonie", funeral: "Hommage", corporate: "Entreprise" };
+
+export const VENDOR_CATEGORY: Record<string, string> = {
+  traiteur: "Traiteur", fleuriste: "Fleuriste", salle: "Salle de réception", photo: "Photo et vidéo", dj: "DJ et animation",
+  decor: "Décoration", transport: "Transport", tenue: "Tenues et couture", autre: "Autre",
+};
+export const VENDOR_STATUS: Record<string, [string, string]> = { pending: ["En attente de vérification", "chip-draft"], verified: ["Vérifié", "chip-ok"], suspended: ["Suspendu", "chip-danger"] };

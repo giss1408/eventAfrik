@@ -52,3 +52,13 @@ async def test_vendor_profile_validation(client):
     assert (await client.post("/v1/vendor/me", headers=headers(MARIAM), json={**V, "category": "magie"})).status_code == 422
     assert (await client.post("/v1/vendor/me", headers=headers(MARIAM), json={**V, "contact_phone": "abc"})).status_code == 422
     assert (await client.get("/v1/vendor/me", headers=headers(MARIAM))).json()["detail"] == "no_vendor_profile"
+
+
+async def test_vendor_reads_her_own_calendar_before_verification(client):
+    await client.post("/v1/vendor/me", headers=headers(MARIAM), json=V)  # still pending
+    await client.put("/v1/vendor/me/blocked-dates", headers=headers(MARIAM), json={"add": ["2027-07-12", "2027-08-01"]})
+    r = await client.get("/v1/vendor/me/blocked-dates?from=2027-07-01&to=2027-07-31", headers=headers(MARIAM))
+    assert r.status_code == 200 and r.json()["blocked"] == ["2027-07-12"]
+    assert (await client.get("/v1/vendor/me/blocked-dates?from=2027-01-01&to=2029-01-01", headers=headers(MARIAM))).status_code == 400
+    # someone without a profile gets a clear answer, and nobody reads another vendor's calendar through this route
+    assert (await client.get("/v1/vendor/me/blocked-dates", headers=headers("+2250709999001"))).json()["detail"] == "no_vendor_profile"
