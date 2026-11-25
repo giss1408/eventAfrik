@@ -137,6 +137,8 @@ input.code { font-size: 1.6rem; letter-spacing: .5em; text-align: center; font-v
 .photothumb { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid var(--saffron); background: #fff; }
 .photoempty { display: inline-grid; place-items: center; font-size: 2rem; border-color: var(--line); }
 
+.videobtn { display: inline-flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+
 /* ---- tabs ---- */
 .tabs { display: flex; gap: .25rem; overflow-x: auto; border-bottom: 2px solid var(--line); margin: .25rem 0 .25rem; scrollbar-width: none; }
 .tab { padding: .7rem .95rem; font-weight: 600; text-decoration: none; color: var(--muted) !important; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -2px; }

@@ -42,3 +42,11 @@ CLICK_TARGETS = ("rsvp", "gift", "map", "calendar")
 
 def template_ok(kind: str, template: str) -> bool:
     return template in TEMPLATES[TONE[kind]]
+
+
+# Background music of the card (original loops, see web/scripts/make-music.py). None = silence, the default. One tone each, like the templates.
+MUSIC = {"joyful": ("kora", "fete"), "hommage": ("recueil",)}
+
+
+def music_ok(kind: str, track: str) -> bool:
+    return track in MUSIC[TONE[kind]]

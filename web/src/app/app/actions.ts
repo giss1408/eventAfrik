@@ -53,6 +53,9 @@ function eventBody(form: FormData, creating: boolean) {
   };
   const tpl = str(form.get("card_template"), 16);
   if (tpl) body.card_template = tpl;
+  const music = str(form.get("music"), 16);
+  if (music) body.music = music;
+  else if (!creating) body.clear_music = true; // a form that says "silence" switches the music off
   if (kind === "funeral" || form.has("death_date")) body.death_date = opt(form.get("death_date"), 10);
   const goal = num(form.get("goal"));
   body.cagnotte_goal_xof = kind === "funeral" ? null : goal;

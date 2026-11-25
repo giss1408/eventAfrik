@@ -28,6 +28,7 @@ export function CardIntro({ tone, template, lead, names, when, openLabel, storag
       if (storageKey) sessionStorage.setItem(storageKey, "1");
     } catch {}
     setPhase("opening");
+    window.dispatchEvent(new Event("card:open")); // the music (if any) starts now: this tap is the permission browsers want
     setTimeout(() => setPhase("gone"), tone === "hommage" ? 1700 : 1150);
   }
 

@@ -65,3 +65,12 @@ Integer FCFA. Commission 2.5% on joyful events, 0 on funerals and corporate (con
 * Face recognition for photo sorting is NOT planned: it is biometric data, Côte d'Ivoire's data-protection law and the privacy of minors at ceremonies make it risky. If wanted later: opt-in, a guest tags herself.
 * Click tracking counts four targets per guest and nothing else (no history, no address, no timing).
 * The "verified page" badge is the trust feature against fake death notices and fake fundraisers: it is only ever set by the team, and it is withdrawn when what was checked changes.
+
+## Music, Status video and link preview decisions (2026-11-25)
+* **Original music, not licensed music.** Licensing real tracks is a business deal (labels, artists, the collecting societies of CI, CM and SN), not an engineering task. The three loops are synthesised in `make-music.py`, deterministic (seeded), and ours. They are deliberately simple; the aim is to prove the feature and ship it without legal risk. Replacing a file in `web/public/music/` (same name) upgrades it.
+* Music never starts by itself: only after the guest's own tap on the card (which is also what browsers require), and it is off by default for every event.
+* **Video at 720x1280.** WhatsApp recompresses a Status to about that size; at 1080x1920 the render took 39 s in the container, at 720x1280 with fewer overlays 10 to 17 s. Layers (background, photo and words) are drawn by the same engine as the other pictures, then ffmpeg only moves them: the cloth parting is two coloured panels sliding apart.
+* **Container sizing.** The site container went from 384 MB / 0.75 CPU to 1 GB / 1.5 CPU for the render, and its image from 216 MB to 348 MB (ffmpeg). If video demand grows, move rendering to a small separate worker with its own queue instead of growing the site.
+* The video route is a GET that costs CPU: it needs the login cookie (SameSite=Lax), is queue-limited and cached, so it cannot be used to burn the server from another site.
+* The photo in the link preview goes through `sharp` because the image generator cannot read WebP. The file is user-supplied, so: 400 KB cap, 12-megapixel decode limit, first frame only, re-encoded to JPEG, and any error means "no photo in the preview", never a failed preview.
+* Not built: more or longer tracks, per-event upload of the organizer's own music (copyright), a video with the opening animation of every template pixel for pixel (the video shows the cloth and the content, not the CSS art of the candle and the olive branch).

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from regisse_kit.phone import InvalidPhone, normalize_ci_phone
 
 from app.config import get_settings
-from app.kinds import CLICK_TARGETS, COUNTRIES, KINDS, PAYOUT_PROVIDERS, VENDOR_CATEGORIES, template_ok
+from app.kinds import CLICK_TARGETS, COUNTRIES, KINDS, PAYOUT_PROVIDERS, VENDOR_CATEGORIES, music_ok, template_ok
 
 _CTRL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
@@ -52,6 +52,7 @@ class EventIn(Strict):
     cagnotte_goal_xof: int | None = Field(default=None, gt=0, le=1_000_000_000)
     show_total_public: bool = True
     card_template: str | None = Field(default=None, max_length=16)  # None: the tone's default
+    music: str | None = Field(default=None, max_length=16)  # None: silence
 
     @field_validator("title", "host_names", "description", "city")
     @classmethod
@@ -66,6 +67,8 @@ class EventIn(Strict):
             raise ValueError("no_goal_for_funeral")  # a goal on condolence donations is not shown: dignity
         if self.card_template is not None and not template_ok(self.kind, self.card_template):
             raise ValueError("template_not_for_this_event")
+        if self.music is not None and not music_ok(self.kind, self.music):
+            raise ValueError("music_not_for_this_event")
         return self
 
 
@@ -80,6 +83,8 @@ class EventPatch(Strict):
     cagnotte_goal_xof: int | None = Field(default=None, gt=0, le=1_000_000_000)
     show_total_public: bool | None = None
     card_template: str | None = Field(default=None, max_length=16)
+    music: str | None = Field(default=None, max_length=16)
+    clear_music: bool = False  # music: null means "not mentioned" in a patch; this is how to switch it off
 
     @field_validator("title", "host_names", "description", "city")
     @classmethod

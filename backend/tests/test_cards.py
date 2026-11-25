@@ -131,3 +131,23 @@ async def test_only_those_who_edit_the_event_set_its_photo_and_drafts_are_not_pu
     d = await make_event(client, publish=False)
     await client.put(f"/v1/events/{d['id']}/photo", headers=headers(), content=WEBP)
     assert (await client.get(f"/v1/public/events/{d['slug']}/photo")).status_code == 404  # a draft's picture is private
+
+
+async def test_music_is_silent_by_default_and_belongs_to_the_events_tone(client):
+    assert (await make_event(client))["music"] is None
+    assert (await make_event(client, music="kora"))["music"] == "kora"
+    assert (await make_event(client, kind="funeral", music="recueil"))["music"] == "recueil"
+    for kind, track in (("wedding", "recueil"), ("funeral", "kora"), ("funeral", "fete"), ("wedding", "../etc")):
+        r = await client.post("/v1/events", headers=headers(), json={"kind": kind, "title": "Un titre", "host_names": "A & B", "music": track})
+        assert r.status_code == 422, (kind, track)
+
+
+async def test_music_can_be_changed_and_switched_off_later(client):
+    e = await make_event(client)
+    assert (await client.patch(f"/v1/events/{e['id']}", headers=headers(), json={"music": "fete"})).json()["music"] == "fete"
+    assert (await client.get(f"/v1/public/events/{e['slug']}")).json()["music"] == "fete"
+    r = await client.patch(f"/v1/events/{e['id']}", headers=headers(), json={"music": "recueil"})
+    assert r.status_code == 400 and r.json()["detail"] == "music_not_for_this_event"
+    assert (await client.patch(f"/v1/events/{e['id']}", headers=headers(), json={"title": "Autre titre"})).json()["music"] == "fete"  # not mentioned: untouched
+    assert (await client.patch(f"/v1/events/{e['id']}", headers=headers(), json={"clear_music": True})).json()["music"] is None
+    assert (await client.get(f"/v1/public/events/{e['slug']}")).json()["music"] is None

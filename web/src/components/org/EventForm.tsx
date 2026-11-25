@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import type { FormState } from "@/lib/form-state";
 import { useFormMemory } from "@/lib/use-form-memory";
 import type { Kind, OrgEvent } from "@/lib/org-types";
+import { MusicPicker } from "./MusicPicker";
 import { TemplatePicker } from "./TemplatePicker";
 
 const JOYFUL: [Kind, string, string][] = [
@@ -89,6 +90,7 @@ export function EventForm({ action, event }: { action: (prev: FormState, form: F
             )}
           </div>
           <TemplatePicker key={funeral ? "h" : "j"} tone={funeral ? "hommage" : "joyful"} current={event?.card_template} previewHref={event ? (k) => `/app/evenements/${event.id}/apercu?t=${k}` : undefined} />
+          <MusicPicker key={funeral ? "mh" : "mj"} tone={funeral ? "hommage" : "joyful"} current={event?.music} />
           <div className="field">
             <label htmlFor="description">{funeral ? "Un mot de la famille (facultatif)" : "Un mot pour vos invités (facultatif)"}</label>
             <textarea id="description" name="description" rows={3} maxLength={2000} defaultValue={event?.description ?? ""} />

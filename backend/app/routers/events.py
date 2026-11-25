@@ -14,7 +14,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.deps import Me, current_me
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
-from app.kinds import DEFAULT_TEMPLATE, TONE, template_ok
+from app.kinds import DEFAULT_TEMPLATE, TONE, music_ok, template_ok
 from app.models import Event, EventMember, EventSession
 from app.schemas import EventIn, EventPatch, MemberIn, SessionIn
 from app.services import access, audit
@@ -35,7 +35,7 @@ def event_out(e: Event, role: str | None = None, sessions: list[EventSession] | 
         "id": e.id, "slug": e.slug, "kind": e.kind, "tone": TONE[e.kind], "title": e.title, "host_names": e.host_names, "description": e.description,
         "starts_on": e.starts_on, "death_date": e.death_date, "city": e.city, "country": e.country, "status": e.status,
         "cagnotte_enabled": e.cagnotte_enabled, "cagnotte_goal_xof": e.cagnotte_goal_xof, "show_total_public": e.show_total_public,
-        "public_url": event_url(e), "my_role": role, "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0,
+        "public_url": event_url(e), "my_role": role, "card_template": e.card_template, "verified": e.verified_at is not None, "photo_ver": e.photo_ver if e.photo else 0, "music": e.music,
     }
     if sessions is not None:
         out["sessions"] = [session_out(s) for s in sessions]
@@ -98,6 +98,12 @@ async def patch_event(event_id: int, body: EventPatch, m: Me = Depends(current_m
         raise BadRequest("template_not_for_this_event", "Ce modèle n'est pas disponible pour ce type d'événement.")
     if changes.get("card_template") is None:
         changes.pop("card_template", None)
+    if changes.pop("clear_music", False):
+        changes["music"] = None
+    elif changes.get("music") is None:
+        changes.pop("music", None)
+    elif not music_ok(a.event.kind, changes["music"]):
+        raise BadRequest("music_not_for_this_event", "Cette musique n'est pas disponible pour ce type d'événement.")
     for k, v in changes.items():
         setattr(a.event, k, v)
     if a.event.verified_at and {"title", "host_names", "death_date"} & set(changes):  # what the team checked has changed: it must be checked again

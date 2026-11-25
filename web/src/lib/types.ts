@@ -27,6 +27,7 @@ export interface PublicEvent {
   card_template: string;
   verified: boolean;
   photo_ver: number;
+  music: string | null;
   sessions: Session[];
   cagnotte: { enabled: boolean; goal_xof: number | null; count?: number; total_xof?: number };
 }

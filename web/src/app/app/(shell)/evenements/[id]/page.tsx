@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { closeEventAction, publishAction } from "@/app/app/actions";
 import { ActionForm } from "@/components/org/ActionForm";
 import { CopyButton } from "@/components/org/CopyButton";
+import { VideoButton } from "@/components/org/VideoButton";
 import { Tile } from "@/components/org/ui";
 import { fcfa } from "@/lib/format";
 import { CAN, getEvent, orgPage, parseId } from "@/lib/org";
@@ -53,7 +54,8 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
             <CopyButton text={e.public_url} />
             <a className="btn btn-quiet btn-sm" href={e.public_url} target="_blank" rel="noopener noreferrer">Voir la page</a>
             <a className="btn btn-quiet btn-sm" href={`${base}/apercu`}>Aperçu de l&apos;animation</a>
-            <a className="btn btn-quiet btn-sm" href={`${base}/statut.png`} download>Image pour mon statut WhatsApp</a>
+            <a className="btn btn-quiet btn-sm" href={`${base}/statut.png`} download>Image pour mon statut</a>
+            <VideoButton eventId={id} slug={e.slug} />
           </div>
           <p className="hint">Un statut WhatsApp ne peut pas contenir de lien : publiez l&apos;image et collez le lien de la page dans la légende.</p>
         </section>

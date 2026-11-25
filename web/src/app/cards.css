@@ -78,3 +78,11 @@
 .pv-current { font-weight: 600; color: #14532d; background: #e3f2e8; padding: .25rem .7rem; border-radius: 99px; }
 .pv-spacer { height: 3.4rem; }
 @media print { .pv-bar, .pv-spacer { display: none !important; } }
+
+/* ---- the music button: small, always there, never in the way ---- */
+.music-btn { position: fixed; right: .8rem; bottom: .8rem; z-index: 40; min-height: 2.75rem; padding: .45rem .95rem; border-radius: 99px; border: 1.5px solid rgb(255 255 255 / .55); background: rgb(20 24 40 / .82); color: #fff; font: inherit; font-size: .92rem; font-weight: 600; cursor: pointer; backdrop-filter: blur(6px); }
+.music-btn[aria-pressed="true"] { background: var(--accent, #f2a900); color: var(--on-accent, #1a1400); border-color: transparent; }
+.music-btn:focus-visible { outline: 3px solid var(--accent, #f2a900); outline-offset: 3px; }
+[data-tone="hommage"] .music-btn { background: rgb(39 43 49 / .88); border-color: #8d9088; font-weight: 500; }
+.sample { width: 100%; max-width: 22rem; }
+@media print { .music-btn { display: none !important; } }

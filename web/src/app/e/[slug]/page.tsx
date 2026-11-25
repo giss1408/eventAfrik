@@ -3,6 +3,7 @@ import { ContributeForm } from "@/components/ContributeForm";
 import { CardIntro } from "@/components/CardIntro";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
+import { MusicPlayer } from "@/components/MusicPlayer";
 import { OfflineCache } from "@/components/OfflineCache";
 import { Programme } from "@/components/Programme";
 import { ToneShell } from "@/components/ToneShell";
@@ -26,6 +27,7 @@ export default async function EventPage({ params }: Props) {
     <ToneShell tone={event.tone} card={event.card_template}>
       <CardIntro photo={event.photo_ver > 0 ? `/api/photo/${event.slug}?v=${event.photo_ver}` : null} tone={event.tone} template={event.card_template} lead={event.tone === "hommage" ? "La famille vous informe du décès de" : "Vous êtes invité(e)"} names={event.host_names} when={headlineDate(event)}
         openLabel={event.tone === "hommage" ? "Entrer" : "Ouvrir l'invitation"} storageKey={`intro:${event.slug}`} />
+      {event.music && <MusicPlayer track={event.music} tone={event.tone} />}
       <OfflineCache />
       <Hero event={event} closed={!open} />
       <main>

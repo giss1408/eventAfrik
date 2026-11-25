@@ -101,7 +101,13 @@ The card a guest opens from WhatsApp is a light web page, not a file: about 275 
 | Status picture | `/app/evenements/<id>/statut.png`: 1080x1920 for the WhatsApp Status or Instagram (a Status cannot hold a link: paste it in the caption) |
 | Verified page | the team sets "Page vérifiée par eventAfrik" (`POST /v1/admin/events/{id}/verify`); a funeral needs its family lead AND treasurer to have signed in with their own numbers; changing the names, the title or the death date removes the badge |
 
-Not built: animated MP4 export, background music (needs licensed tracks), the photo in the WhatsApp link preview (the image generator cannot read WebP), face recognition (deliberately: biometric data).
+**Music.** Three original loops, synthesised from scratch by `web/scripts/make-music.py` (plucked strings, pads, a soft kick and shaker: no sample, no recording, so nothing to license): **Kora** and **Fête** for joyful events, **Recueillement** for a hommage (played much more quietly). Silence is the default. The file is never requested before the guest taps to open the card; it fades in, loops, pauses when the tab is hidden, and a button always cuts it. The organizer listens to a sample before choosing.
+
+**Status video.** `/app/evenements/<id>/statut.mp4` (button on the overview): 12 seconds, 9:16, H.264 720x1280 + AAC, about 1 MB. The cloth parts with its gold seam, the photo and the words fade in, the music plays (a hommage fades in slowly, no curtains). Rendered by ffmpeg in the site container from three image layers; every ffmpeg argument comes from fixed lists, one video renders at a time (three may wait, then "try again in a minute"), a finished video is kept for 15 minutes, and a render is killed after 90 s. About 10 to 17 seconds the first time, instant after.
+
+**Link preview.** The picture WhatsApp draws next to the link now carries the photo (converted from WebP to a small JPEG by `sharp`, with decoder limits; any failure falls back to the plain layout).
+
+Not built: music from real artists (needs licensing agreements: the loops are a start, simple by design), face recognition (deliberately: biometric data).
 
 ## Run it
 

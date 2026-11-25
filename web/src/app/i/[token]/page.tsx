@@ -3,6 +3,7 @@ import { ContributeForm } from "@/components/ContributeForm";
 import { CardIntro } from "@/components/CardIntro";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
+import { MusicPlayer } from "@/components/MusicPlayer";
 import { OfflineCache } from "@/components/OfflineCache";
 import { OpenBeacon } from "@/components/OpenBeacon";
 import { Programme } from "@/components/Programme";
@@ -32,6 +33,7 @@ export default async function InvitationPage({ params }: Props) {
     <ToneShell tone={event.tone} card={event.card_template}>
       <CardIntro photo={event.photo_ver > 0 ? `/api/photo/${event.slug}?v=${event.photo_ver}` : null} tone={event.tone} template={event.card_template} lead={event.tone === "hommage" ? `${inv.guest.display_name}, la famille vous informe du décès de` : `${inv.guest.display_name}, vous êtes invité(e)`}
         names={event.host_names} when={headlineDate(event)} openLabel={event.tone === "hommage" ? "Entrer" : "Ouvrir mon invitation"} storageKey={`intro:${token.slice(0, 10)}`} />
+      {event.music && <MusicPlayer track={event.music} tone={event.tone} />}
       <OfflineCache />
       <OpenBeacon token={token} />
       <Hero event={event} guestName={inv.guest.display_name} closed={!open} token={token} />

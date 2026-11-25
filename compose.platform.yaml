@@ -36,8 +36,9 @@ services:
       WEB_HTTPS: ${WEB_HTTPS:-0}
     restart: unless-stopped
     networks: [infra_net]
-    mem_limit: 384m
-    cpus: 0.75
+    # 1 GB: the animated Status video is rendered here (image layers + ffmpeg); one video at a time, at most three waiting
+    mem_limit: 1g
+    cpus: 1.5
     read_only: true
     tmpfs: [/tmp, "/app/.next/cache:uid=10001"]
     cap_drop: [ALL]

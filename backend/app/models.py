@@ -73,6 +73,7 @@ class Event(Base):
     cagnotte_goal_xof: Mapped[int | None] = mapped_column(BigInteger)
     show_total_public: Mapped[bool] = mapped_column(Boolean, default=True)
     card_template: Mapped[str] = mapped_column(String(16), default="indigo")
+    music: Mapped[str | None] = mapped_column(String(16))  # None = silence
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # set by the eventAfrik team after checking the committee
     photo: Mapped[bytes | None] = mapped_column(LargeBinary)  # the couple, the family, the person honoured: a small WebP (the browser shrinks it before sending)
     photo_type: Mapped[str | None] = mapped_column(String(12))

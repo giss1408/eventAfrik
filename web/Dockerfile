@@ -17,7 +17,9 @@ WORKDIR /app
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-RUN addgroup -S -g 10001 eventafrik && adduser -S -u 10001 -G eventafrik eventafrik
+# ffmpeg renders the animated Status video; the container runs read-only with a tmpfs for its temporary files
+RUN apk add --no-cache ffmpeg \
+ && addgroup -S -g 10001 eventafrik && adduser -S -u 10001 -G eventafrik eventafrik
 USER eventafrik
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=20s CMD wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1

@@ -23,6 +23,7 @@ export interface OrgEvent {
   card_template: string;
   verified: boolean;
   photo_ver: number;
+  music: string | null;
   my_role: Role | null;
   sessions?: Session[];
 }
