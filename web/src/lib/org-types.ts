@@ -115,3 +115,84 @@ export interface Vendor {
   contact_phone: string;
   status?: "pending" | "verified" | "suspended";
 }
+
+export interface DocLine {
+  description: string;
+  quantity: number;
+  unit_price_xof: number;
+  amount_xof: number;
+}
+
+export interface QuoteRow {
+  id: number;
+  number: string;
+  status: "draft" | "sent" | "accepted" | "declined" | "expired";
+  client_name: string;
+  client_phone: string | null;
+  client_phone_full?: string | null;
+  subject: string;
+  event_date: string | null;
+  valid_until: string | null;
+  vat_bps: number;
+  deposit_bps: number;
+  notes: string | null;
+  subtotal_xof: number;
+  vat_xof: number;
+  total_xof: number;
+  deposit_xof: number;
+  sent_at: string | null;
+  accepted_at: string | null;
+  accepted_name: string | null;
+  invoice_id: number | null;
+  lines?: DocLine[];
+  link?: string;
+  message?: string;
+  whatsapp_link?: string | null;
+}
+
+export interface InvoiceRow {
+  id: number;
+  number: string;
+  quote_number: string;
+  quote_id: number;
+  status: "open" | "paid";
+  fulfillment: "received" | "preparing" | "delivered";
+  client_name: string;
+  subject: string;
+  event_date: string | null;
+  total_xof: number;
+  deposit_xof: number;
+  paid_xof: number;
+  remaining_xof: number;
+  deposit_paid: boolean;
+  created_at: string;
+  payments?: { id: number; ref: string; amount_xof: number; fee_xof: number; net_xof: number; kind: string; status: string; online: boolean; note: string | null; created_at: string; completed_at: string | null }[];
+  lines?: DocLine[];
+  subtotal_xof?: number;
+  vat_xof?: number;
+  vat_bps?: number;
+  link?: string;
+}
+
+export interface VendorOverview {
+  drafts: number;
+  awaiting_answer: number;
+  open_invoices: number;
+  owed_by_clients_xof: number;
+  collected_online_net_xof: number;
+  verified: boolean;
+}
+
+/** What the client sees on her link. No internal ids, no phone numbers. */
+export interface Deal {
+  vendor: { business_name: string; city: string; contact_phone: string; verified: boolean };
+  quote: {
+    number: string; status: QuoteRow["status"]; client_name: string; subject: string; event_date: string | null; valid_until: string | null; vat_bps: number; deposit_bps: number;
+    notes: string | null; subtotal_xof: number; vat_xof: number; total_xof: number; deposit_xof: number; accepted_at: string | null; accepted_name: string | null; sent_at: string | null; lines: DocLine[];
+  };
+  invoice: null | {
+    number: string; status: "open" | "paid"; fulfillment: InvoiceRow["fulfillment"]; fulfillment_at: string | null; total_xof: number; deposit_xof: number; paid_xof: number; remaining_xof: number;
+    deposit_due_xof: number; created_at: string; can_pay: boolean; payments: { ref: string; amount_xof: number; kind: string; status: string; at: string }[];
+  };
+  can_accept: boolean;
+}

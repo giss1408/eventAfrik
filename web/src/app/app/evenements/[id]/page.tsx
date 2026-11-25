@@ -46,10 +46,10 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           <h2>La page est en ligne</h2>
           <p className="muted">Partagez ce lien, ou envoyez à chaque invité son lien personnel depuis l&apos;onglet Invités.</p>
           <p className="linkbox"><code>{e.public_url}</code></p>
-          <p className="actions">
+          <div className="actions">
             <CopyButton text={e.public_url} />
             <a className="btn btn-quiet btn-sm" href={e.public_url} target="_blank" rel="noopener noreferrer">Voir la page</a>
-          </p>
+          </div>
         </section>
       )}
       {e.status === "closed" && <p className="msg msg-info">L&apos;événement est clos : plus de réponses ni de contributions. La page reste consultable.</p>}

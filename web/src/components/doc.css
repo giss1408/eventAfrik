@@ -1,0 +1,34 @@
+/* A quote or an invoice as a paper document: the same view for the vendor and for the client, and what prints to PDF. Self-contained colours. */
+.doc { --d-ink: #1b2033; --d-muted: #565c73; --d-line: #cfd3e3; background: #fff; color: var(--d-ink); border: 1px solid var(--d-line); border-radius: 12px; padding: 1.4rem 1.2rem; display: grid; gap: 1.1rem; font-variant-numeric: tabular-nums; }
+.doc h1 { font-size: 1.4rem; margin: 0; }
+.doc-top { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: flex-start; }
+.doc-vendor { font-weight: 700; font-size: 1.1rem; }
+.doc-meta { text-align: right; display: grid; gap: .1rem; }
+.doc-meta strong { font-size: 1.05rem; }
+.doc-muted { color: var(--d-muted); }
+.doc-parties { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.doc-parties h2 { font-size: .82rem; color: var(--d-muted); font-weight: 600; margin: 0 0 .15rem; }
+.doc-subject { font-weight: 600; }
+.doc-lines { width: 100%; border-collapse: collapse; }
+.doc-lines th { text-align: left; font-size: .82rem; color: var(--d-muted); font-weight: 600; padding: .4rem .3rem; border-bottom: 2px solid var(--d-line); }
+.doc-lines td { padding: .55rem .3rem; border-bottom: 1px solid var(--d-line); vertical-align: top; }
+.doc-lines .n { text-align: right; white-space: nowrap; }
+.doc-totals { margin-left: auto; width: min(100%, 22rem); display: grid; gap: .3rem; }
+.doc-totals div { display: flex; justify-content: space-between; gap: 1rem; }
+.doc-totals .grand { font-weight: 800; font-size: 1.2rem; border-top: 2px solid var(--d-ink); padding-top: .4rem; margin-top: .2rem; }
+.doc-note { font-size: .92rem; color: var(--d-muted); white-space: pre-line; }
+.doc-badge { display: inline-block; padding: .1rem .6rem; border-radius: 99px; font-size: .82rem; font-weight: 700; background: #e8eaf3; color: #424866; }
+@media (max-width: 36rem) {
+  .doc { padding: 1rem .8rem; }
+  .doc-lines thead { display: none; }
+  .doc-lines, .doc-lines tbody, .doc-lines tr, .doc-lines td { display: block; width: 100%; }
+  .doc-lines tr { border-bottom: 1px solid var(--d-line); padding: .45rem 0; }
+  .doc-lines td { border: 0; padding: .1rem 0; text-align: left !important; }
+  .doc-lines td.n::before { content: attr(data-label) " "; color: var(--d-muted); }
+}
+@media print {
+  .doc { border: 0; padding: 0; border-radius: 0; }
+  .doc-lines thead { display: table-header-group; }
+  .doc-lines, .doc-lines tbody, .doc-lines tr, .doc-lines td { display: revert; }
+  .doc-lines td.n::before { content: none; }
+}

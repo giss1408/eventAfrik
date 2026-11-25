@@ -261,3 +261,72 @@ class WebhookIn(BaseModel):
     provider_ref: str = Field(min_length=1, max_length=80)
     status: Literal["succeeded", "failed"]
     amount_xof: int = Field(gt=0)
+
+
+# ---- quotes and invoices ---------------------------------------------------------------------------------------------------------------
+
+class LineIn(Strict):
+    description: str = Field(min_length=2, max_length=200)
+    quantity: int = Field(ge=1, le=100_000)
+    unit_price_xof: int = Field(ge=0, le=1_000_000_000)
+
+    @field_validator("description")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class QuoteIn(Strict):
+    client_name: str = Field(min_length=2, max_length=80)
+    client_phone: str | None = None
+    subject: str = Field(min_length=3, max_length=160)
+    event_date: date | None = None
+    valid_until: date | None = None
+    vat_bps: Literal[0, 1800] = 0
+    deposit_bps: int = Field(default=3000, ge=0, le=10_000)
+    notes: str | None = Field(default=None, max_length=1000)
+    lines: list[LineIn] = Field(min_length=1, max_length=50)
+
+    @field_validator("client_phone")
+    @classmethod
+    def _p(cls, v: str | None) -> str | None:
+        return phone_e164(v) if v else None
+
+    @field_validator("client_name", "subject", "notes")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+    @model_validator(mode="after")
+    def _rules(self) -> "QuoteIn":
+        if sum(l.quantity * l.unit_price_xof for l in self.lines) > get_settings().deal_max_total_xof:
+            raise ValueError("total_too_large")
+        return self
+
+
+class FulfillmentIn(Strict):
+    status: Literal["preparing", "delivered"]
+
+
+class ManualPaymentIn(Strict):
+    amount_xof: int = Field(gt=0, le=1_000_000_000)
+    kind: Literal["deposit", "balance", "other"] = "other"
+    note: str | None = Field(default=None, max_length=120)
+
+    @field_validator("note")
+    @classmethod
+    def _c(cls, v):
+        return clean(v)
+
+
+class AcceptIn(Strict):
+    name: str = Field(min_length=2, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def _c(cls, v):
+        return clean(v) or ""
+
+
+class PayIn(Strict):
+    kind: Literal["deposit", "balance"]

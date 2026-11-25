@@ -72,6 +72,21 @@ Where an organizer works: `http://eventafrik.localhost:8080/connexion` (sign up 
 
 A vendor is an organizer with a profile (same account, same login). The team verifies or suspends a vendor through the admin API; until verified a vendor is invisible to everyone but herself.
 
+## Quotes and invoices (vendors, `/app/prestataire/devis` and `/factures`; clients, `/d/<token>`)
+
+A vendor drafts a **devis**, sends it to her client on WhatsApp, the client accepts with one click and the **facture** is created; the client pays the deposit and the balance by Mobile Money; the vendor follows the order.
+
+| Step | Who | What |
+|---|---|---|
+| Draft | vendor | client, subject, lines (description, quantity, unit price), optional VAT 18 %, deposit %, validity date, conditions; live total while typing; the server's total is the one stored |
+| Send | vendor | only a **verified** vendor; a secret link and a WhatsApp message written for her; the quote is then locked (withdraw it to change it: the old link dies, sending again makes a new one) |
+| Answer | client | no account: reads the document, accepts (one invoice, asking twice returns the same) or declines; a quote past its validity date cannot be accepted |
+| Pay | client | the client chooses WHAT to pay (deposit, or everything left); the AMOUNT is always the server's; receipt; the page updates when the operator confirms |
+| Follow | vendor | order progress (received, preparing, delivered; forward only) shown on the client's page; cash or other payments recorded by the vendor (never above what is due, no commission) |
+| Paper | both | the document page prints to a clean PDF from the browser |
+
+Money rules: totals and deposit are computed on the server (VAT rounded half up, deposit rounded up); numbers `DV-2027-0001` / `FA-2027-0001` run per vendor and year and are never reused; an online payment settles only through the signed webhook, once, for the exact amount (otherwise `disputed`, credited to nobody); money that would take an invoice above its total is `disputed` too; commission 8 % on online payments (`EVA_VENDOR_COMMISSION_BPS`), none on recorded cash; a sent or accepted quote is never deleted.
+
 ## Run it
 
 ```

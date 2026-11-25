@@ -31,7 +31,7 @@ export default async function VendorPage({ params, searchParams }: { params: Pro
       </div>
       <section className="panel">
         {v.description && <p>{v.description}</p>}
-        <p className="actions"><a className="btn btn-wa" href={waLink(v.contact_phone, hello)} target="_blank" rel="noopener noreferrer">Écrire sur WhatsApp</a></p>
+        <div className="actions"><a className="btn btn-wa" href={waLink(v.contact_phone, hello)} target="_blank" rel="noopener noreferrer">Écrire sur WhatsApp</a></div>
       </section>
       <section className="panel narrow">
         <h2>Disponibilités</h2>

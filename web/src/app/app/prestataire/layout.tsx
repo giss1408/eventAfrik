@@ -19,7 +19,7 @@ export default async function VendorLayout({ children }: { children: ReactNode }
         </div>
         <Chip label={label} cls={cls} />
       </div>
-      <Tabs base="/app/prestataire" tabs={[{ href: "", label: "Mon profil" }, { href: "/calendrier", label: "Mon calendrier" }]} />
+      <Tabs base="/app/prestataire" tabs={[{ href: "", label: "Mon profil" }, { href: "/calendrier", label: "Mon calendrier" }, { href: "/devis", label: "Devis" }, { href: "/factures", label: "Factures" }]} />
       {children}
     </>
   );

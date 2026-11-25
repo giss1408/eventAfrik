@@ -134,6 +134,21 @@ textarea { resize: vertical; }
 .foot { padding-block: 2rem; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); }
 .foot p { margin: 0; }
 
+/* ---- quote and invoice for the client ---- */
+.deal { display: grid; gap: 1.25rem; max-width: 46rem; }
+.deal .plain-title { margin: 0; }
+.nopad { padding-block: 0; border: 0; }
+.notice-block { background: var(--card); border: 1.5px solid var(--line); border-left: 6px solid var(--accent); border-radius: var(--radius); padding: 1rem 1.1rem; display: grid; gap: .5rem; }
+.notice-block h2 { margin: 0; font-size: 1.2rem; }
+.paychoices { display: grid; gap: .8rem; }
+.decline { margin-top: .6rem; } .decline > summary { cursor: pointer; color: var(--muted); }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; }
+.steps li { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-weight: 600; }
+.steps .dot { width: 1.8rem; height: 1.8rem; border-radius: 50%; border: 2px solid #8c91a6; display: inline-grid; place-items: center; font-size: .9rem; }
+.steps .done { color: var(--ok); } .steps .done .dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+.steps .now { color: var(--text); } .steps .now .dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0; }
+
 @media (min-width: 40rem) {
   .amounts { grid-template-columns: repeat(4, 1fr); }
   .form .btn { width: auto; justify-self: start; }
@@ -144,7 +159,7 @@ textarea { resize: vertical; }
   [data-tone] .hero-names { animation: none; }
 }
 @media print {
-  .no-print, .foot, .band { display: none !important; }
+  .no-print, .foot, .band, .decline, .notice-block form { display: none !important; }
   .tone { background: #fff; color: #000; }
   .receipt { border-color: #000; }
 }

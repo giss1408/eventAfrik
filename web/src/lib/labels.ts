@@ -19,3 +19,11 @@ export const VENDOR_CATEGORY: Record<string, string> = {
   decor: "Décoration", transport: "Transport", tenue: "Tenues et couture", autre: "Autre",
 };
 export const VENDOR_STATUS: Record<string, [string, string]> = { pending: ["En attente de vérification", "chip-draft"], verified: ["Vérifié", "chip-ok"], suspended: ["Suspendu", "chip-danger"] };
+
+export const QUOTE_STATUS: Record<string, [string, string]> = {
+  draft: ["Brouillon", "chip-muted"], sent: ["Envoyé, en attente de réponse", "chip-draft"], accepted: ["Accepté", "chip-ok"], declined: ["Refusé", "chip-danger"], expired: ["Expiré", "chip-muted"],
+};
+export const FULFILLMENT: Record<string, string> = { received: "Commande reçue", preparing: "En préparation", delivered: "Livrée" };
+export const INVOICE_STATUS: Record<string, [string, string]> = { open: ["À régler", "chip-draft"], paid: ["Payée", "chip-ok"] };
+export const PAY_KIND: Record<string, string> = { deposit: "Acompte", balance: "Solde", other: "Paiement" };
+export const PAY_STATE: Record<string, [string, string]> = { pending: ["En attente", "chip-draft"], succeeded: ["Reçu", "chip-ok"], failed: ["Échoué", "chip-danger"], expired: ["Expiré", "chip-muted"], disputed: ["À vérifier", "chip-danger"] };

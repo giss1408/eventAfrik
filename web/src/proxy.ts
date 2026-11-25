@@ -93,7 +93,7 @@ export async function proxy(req: NextRequest) {
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Robots-Tag", "noindex, nofollow");
   res.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-  const secret = /^\/(i|r|app|connexion|inscription|activation|mot-de-passe)(\/|$)/.test(path);
+  const secret = /^\/(i|r|d|app|connexion|inscription|activation|mot-de-passe)(\/|$)/.test(path);
   res.headers.set("Referrer-Policy", secret ? "no-referrer" : "strict-origin-when-cross-origin");
   if (secret) res.headers.set("Cache-Control", "private, no-store");
   if (https) res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");

@@ -273,3 +273,108 @@ class AuditLog(Base):
     entity: Mapped[str | None] = mapped_column(String(32))
     entity_id: Mapped[int | None] = mapped_column()
     detail: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class Quote(Base):
+    """A vendor's quote (devis). Editable while a draft; once sent it is locked (withdraw it to change it), once accepted it is the contract."""
+
+    __tablename__ = "quote"
+    __table_args__ = (
+        UniqueConstraint("vendor_id", "year", "seq", name="uq_quote_seq"),
+        UniqueConstraint("token_hash", name="uq_quote_token"),
+        CheckConstraint("status in ('draft','sent','accepted','declined')", name="ck_quote_status"),
+        CheckConstraint("vat_bps in (0, 1800)", name="ck_quote_vat"),
+        CheckConstraint("deposit_bps between 0 and 10000", name="ck_quote_deposit"),
+        CheckConstraint("subtotal_xof >= 0 and vat_xof >= 0 and total_xof = subtotal_xof + vat_xof", name="ck_quote_totals"),
+        Index("ix_quote_vendor_status", "vendor_id", "status"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    vendor_id: Mapped[int] = mapped_column(ForeignKey("vendor.id"), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    seq: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    client_name: Mapped[str] = mapped_column(String(80))
+    client_phone_hash: Mapped[str | None] = mapped_column(String(64))
+    client_phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    subject: Mapped[str] = mapped_column(String(160))
+    event_date: Mapped[date | None] = mapped_column(Date)
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    vat_bps: Mapped[int] = mapped_column(Integer, default=0)
+    deposit_bps: Mapped[int] = mapped_column(Integer, default=3000)
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    subtotal_xof: Mapped[int] = mapped_column(BigInteger, default=0)
+    vat_xof: Mapped[int] = mapped_column(BigInteger, default=0)
+    total_xof: Mapped[int] = mapped_column(BigInteger, default=0)
+    token_hash: Mapped[str | None] = mapped_column(String(64))
+    token_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_name: Mapped[str | None] = mapped_column(String(80))
+    accepted_ip_hash: Mapped[str | None] = mapped_column(String(64))
+    declined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), default=_now, onupdate=_now)
+
+
+class QuoteLine(Base):
+    __tablename__ = "quote_line"
+    __table_args__ = (CheckConstraint("quantity between 1 and 100000 and unit_price_xof between 0 and 1000000000", name="ck_line_amounts"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    quote_id: Mapped[int] = mapped_column(ForeignKey("quote.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    description: Mapped[str] = mapped_column(String(200))
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_price_xof: Mapped[int] = mapped_column(BigInteger)
+
+
+class Invoice(Base):
+    """Created when the client accepts a quote; its lines are the quote's (locked). Numbered in sequence per vendor and year; never deleted."""
+
+    __tablename__ = "invoice"
+    __table_args__ = (
+        UniqueConstraint("quote_id", name="uq_invoice_quote"),
+        UniqueConstraint("vendor_id", "year", "seq", name="uq_invoice_seq"),
+        CheckConstraint("status in ('open','paid')", name="ck_invoice_status"),
+        CheckConstraint("fulfillment in ('received','preparing','delivered')", name="ck_invoice_fulfillment"),
+        CheckConstraint("deposit_xof between 0 and total_xof", name="ck_invoice_deposit"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    vendor_id: Mapped[int] = mapped_column(ForeignKey("vendor.id"), index=True)
+    quote_id: Mapped[int] = mapped_column(ForeignKey("quote.id"))
+    year: Mapped[int] = mapped_column(Integer)
+    seq: Mapped[int] = mapped_column(Integer)
+    total_xof: Mapped[int] = mapped_column(BigInteger)
+    deposit_xof: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(8), default="open")
+    fulfillment: Mapped[str] = mapped_column(String(10), default="received")
+    fulfillment_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
+
+
+class InvoicePayment(Base):
+    """Money towards an invoice: online (settled only by the signed webhook, like a contribution) or recorded by the vendor (cash, outside the platform)."""
+
+    __tablename__ = "invoice_payment"
+    __table_args__ = (
+        CheckConstraint("amount_xof > 0", name="ck_ipay_amount"),
+        CheckConstraint("fee_xof >= 0 and fee_xof <= amount_xof", name="ck_ipay_fee"),
+        CheckConstraint("kind in ('deposit','balance','other')", name="ck_ipay_kind"),
+        CheckConstraint("status in ('pending','succeeded','failed','expired','disputed')", name="ck_ipay_status"),
+        UniqueConstraint("provider", "provider_ref", name="uq_ipay_provider_ref"),
+        UniqueConstraint("invoice_id", "idempotency_key", name="uq_ipay_idem"),
+        Index("ix_ipay_ip", "ip_hash", "created_at"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoice.id"), index=True)
+    public_ref: Mapped[str] = mapped_column(String(20), unique=True)
+    amount_xof: Mapped[int] = mapped_column(BigInteger)
+    fee_xof: Mapped[int] = mapped_column(BigInteger, default=0)
+    kind: Mapped[str] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    provider: Mapped[str] = mapped_column(String(20))
+    provider_ref: Mapped[str | None] = mapped_column(String(80))
+    idempotency_key: Mapped[str | None] = mapped_column(String(64))
+    note: Mapped[str | None] = mapped_column(String(120))
+    ip_hash: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

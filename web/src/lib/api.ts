@@ -51,6 +51,7 @@ async function page<T>(path: string): Promise<T> {
 }
 
 const enc = encodeURIComponent;
+import type { Deal } from "./org-types";
 import type { Contributors, ContributionView, Invitation, PublicEvent } from "./types";
 
 export const getEvent = (slug: string) => page<PublicEvent>(`/v1/public/events/${enc(slug)}`);
@@ -68,3 +69,12 @@ export const postRsvp = (token: string, body: unknown) => call<{ rsvp: string; r
 export const postContribution = (slug: string, body: unknown, idempotencyKey: string) =>
   call<ContributionView>(`/v1/public/events/${enc(slug)}/contributions`, { method: "POST", json: body, extra: { "idempotency-key": idempotencyKey } });
 export const postSandboxSettle = (ref: string) => call<ContributionView>(`/v1/public/contributions/${enc(ref)}/sandbox-settle`, { method: "POST" });
+
+export const getDeal = (token: string) => page<Deal>(`/v1/public/deals/${enc(token)}`);
+export const postAcceptDeal = (token: string, name: string) => call<Deal>(`/v1/public/deals/${enc(token)}/accept`, { method: "POST", json: { name } });
+export const postDeclineDeal = (token: string) => call<Deal>(`/v1/public/deals/${enc(token)}/decline`, { method: "POST" });
+export const postPayDeal = (token: string, kind: "deposit" | "balance", idempotencyKey: string) =>
+  call<{ ref: string; status: string; amount_xof: number; pay_url: string | null }>(`/v1/public/deals/${enc(token)}/pay`, { method: "POST", json: { kind }, extra: { "idempotency-key": idempotencyKey } });
+export interface DealPayment { ref: string; status: "pending" | "succeeded" | "failed" | "expired" | "disputed"; amount_xof: number; kind: string; invoice_number: string; vendor: string; paid_at: string | null; receipt_number: string | null }
+export const getDealPayment = (ref: string) => call<DealPayment>(`/v1/public/invoice-payments/${enc(ref)}`).catch(() => null);
+export const postSandboxSettleDeal = (ref: string) => call<DealPayment>(`/v1/public/invoice-payments/${enc(ref)}/sandbox-settle`, { method: "POST" });

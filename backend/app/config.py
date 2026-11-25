@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     contribution_expiry_hours: int = 24
     contributions_per_ip_hour: int = 10
     withdrawal_min_xof: int = 1_000
+    vendor_commission_bps: int = 800  # 8 % of what a client pays a vendor through the platform; cash recorded by the vendor carries none
+    deal_max_total_xof: int = 1_000_000_000
     scheduler: bool | None = None
 
     @field_validator("field_encryption_key", "hash_key")

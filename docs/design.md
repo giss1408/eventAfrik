@@ -47,3 +47,12 @@ Integer FCFA. Commission 2.5% on joyful events, 0 on funerals and corporate (con
 * The API gained `GET /v1/vendor/me/blocked-dates` so a vendor can fill her calendar before the team has verified her (the public availability route only serves verified vendors).
 * The contact is a WhatsApp link built on the site with a ready message; the vendor's number is shown to signed-in organizers only through that link, and only after verification.
 * Not built: quotes and invoices (PDF, WhatsApp, payment link), orders and deposits, client history and reviews, sync with Google Calendar or iCal, vendor search by name, pagination beyond 30 results.
+
+## Quotes and invoices decisions (2026-11-25)
+* One link per deal: the quote's secret link becomes the invoice page once accepted (no second link to lose). The token is stored hashed (lookup) and encrypted (so the vendor can re-share it), 128 bits, like an invitation's.
+* The quote is immutable after sending; the invoice reuses its lines (no copy to drift). Withdrawing is the only way back to editing, and it kills the old link.
+* The client never types an amount: she picks "acompte" or "tout régler" and the server computes it. An overpayment (two phones paying at once) is not credited and is flagged for a human.
+* Vendor payouts are NOT built: the vendor sees what was collected online, net of the 8 % commission, as "encaissé en ligne"; paying it out to her wallet will reuse the manual, double-checked payout the cagnotte uses (platform team, authenticator code, audit).
+* PDF: the page itself prints to PDF (`@media print` keeps only the document). A server-generated PDF to attach to WhatsApp can wait for the first vendor who asks.
+* Not built: credit notes and refunds, recurring invoices, several deposits schedules, quotes in other currencies, attaching files, vendor payouts, a quote linked to an organizer's event (the client is just a name and a number for now), e-mail sending.
+* Legal: Côte d'Ivoire invoicing rules (mandatory mentions such as the vendor's tax number, RCCM, and certified invoicing for VAT payers) are NOT handled; the document is a commercial quote and receipt of payment, to be checked with the owner's accountant before vendors rely on it as a tax invoice.
