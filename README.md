@@ -42,6 +42,25 @@ cp deploy/site.caddy ../platform/infra/conf.d/eventafrik-web.caddy              
 platform/tests/seed_eventafrik.sh                       # seeds a wedding and a funeral with invitation links; browser journeys: platform/tests/e2e_eventafrik_web.mjs
 ```
 
+## The organizer dashboard (`web/`, under `/app`)
+
+Where an organizer works: `http://eventafrik.localhost:8080/connexion` (sign up at `/inscription`, activate with the WhatsApp code, then sign in with phone + password; the team's code relay is at `auth`).
+
+| Area | What |
+|---|---|
+| Mes événements | all her events and committee seats, with guests, answers and money at a glance; two kinds of card (joyful, hommage) |
+| New event | one choice first (celebration or funeral/hommage), then only the fields that kind needs |
+| Aperçu | checklist before publishing, one-click publish, public link to copy, answers bar, close the event |
+| Programme | ceremonies per day with the exact pin pasted from Google Maps; times typed in the event's own country |
+| Invités | paste a list from Excel (name; phone; group; seats), a ready WhatsApp message per guest, copy link, new link, answers and openings, filter, Excel export |
+| Cagnotte / Dons | balance, contributions, approve condolence messages, withdrawals (password re-entered at each step; funerals need lead and treasurer), Excel export |
+| Comité | seat people by phone number and send them the WhatsApp message |
+
+* **Sessions.** Sign-in is at `auth`. The browser holds two httpOnly cookies scoped to `/app` (never readable by scripts); the site renews the login in its proxy, once per burst of requests (`auth` ends a session whose refresh token is used twice). Logout ends the session at `auth`.
+* **Money steps.** The password field is part of the form; the server re-proves it at `auth` (a fresh token for the same session), then calls the API, which checks the proof age and that the session is alive.
+* **Forms keep what you typed** after an error (React 19 would clear them); passwords and codes are never put back.
+* Config: `AUTH_URL` and `API_URL` (private network). `AUTH_TRUSTED_PROXY_HOPS` at `auth` must count the site as the proxy that forwards the guest's address (single value in `X-Forwarded-For`), see `docs/design.md`.
+
 ## Run it
 
 ```

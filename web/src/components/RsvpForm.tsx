@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormMemory } from "@/lib/use-form-memory";
 import { useActionState } from "react";
 import { rsvpAction, type FormState } from "@/app/actions";
 import { COPY, hour, tzOf } from "@/lib/format";
@@ -11,6 +12,7 @@ export function RsvpForm({ token, invitation }: { token: string; invitation: Inv
   const { guest, event, rsvp_open } = invitation;
   const copy = COPY[event.tone];
   const [state, action, pending] = useActionState<FormState, FormData>(rsvpAction.bind(null, token), {});
+  const { ref, remember } = useFormMemory(state);
   const answered = guest.rsvp !== "pending";
   const tz = tzOf(event.country);
   const choices: [string, string][] = [["yes", copy.rsvpYes], ["no", copy.rsvpNo], ...(copy.rsvpMaybe ? [["maybe", copy.rsvpMaybe] as [string, string]] : [])];
@@ -38,7 +40,7 @@ export function RsvpForm({ token, invitation }: { token: string; invitation: Inv
             {guest.rsvp === "yes" && guest.rsvp_party ? `, ${guest.rsvp_party} personne${guest.rsvp_party > 1 ? "s" : ""}` : ""}. Vous pouvez la changer ci-dessous.
           </p>
         )}
-        <form action={action} className="form" aria-describedby={state.error ? "rsvp-error" : undefined}>
+        <form ref={ref} action={(fd) => { remember(fd); action(fd); }} className="form" aria-describedby={state.error ? "rsvp-error" : undefined}>
           <fieldset className="choices">
             <legend>{copy.rsvpQuestion}</legend>
             {choices.map(([value, label]) => (

@@ -31,3 +31,11 @@ Integer FCFA. Commission 2.5% on joyful events, 0 on funerals and corporate (con
 * Offline: a service worker keeps the last good copy of `/e/*` and `/i/*` pages only (never form posts or payments). Cached invitation pages hold the guest's name on that device only.
 * Sandbox: the "test payment" button exists only when `SANDBOX_UI=1`, and the API refuses sandbox settlement in production regardless.
 * Not done: organizer web dashboard (organizers use the Flutter app), animated invitation templates, USSD page, multi-language (French only), seating plan page.
+
+## Organizer dashboard decisions (2026-11-25)
+* Server-side sessions on cookies (backend-for-frontend): the refresh token never reaches JavaScript. Refresh happens in the proxy with a per-token in-memory single flight, so it needs ONE site process. If the site is ever scaled to several instances, put the refresh behind a shared lock (Redis) first, or use sticky routing: two instances refreshing the same token would end the user's session.
+* Money actions re-prove the password through `auth`'s step-up endpoint inside the same action; no modal, no separate page, nothing for the user to remember.
+* The guest list asks for one box ("one guest per line") instead of a form per guest: the common case is pasting from a spreadsheet. A line that cannot be read is reported by number and never guessed.
+* Times are typed in the event's country (CI and SN are UTC, CM is UTC+1; none uses daylight saving time) and sent with an explicit offset.
+* **Deploy note (`auth` client address).** `auth` takes the LAST `X-Forwarded-For` entry as the client when `AUTH_TRUSTED_PROXY_HOPS=1`. The site sends the guest's address as the only entry, which matches the current local setting. If the same `auth` also serves mobile apps through Caddy and Cloudflare (2 hops), the site must call `auth` through the public route like any client, or `auth` needs a per-caller rule; otherwise every web login would count as one address and share the login limit.
+* Not built: vendor dashboard (profile, availability calendar), team (platform admin) screens, language switch, drag and drop seating, push notifications.

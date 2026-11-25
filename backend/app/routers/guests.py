@@ -76,9 +76,10 @@ async def add_guests(event_id: int, body: GuestsBulkIn, m: Me = Depends(current_
 async def list_guests(
     event_id: int, rsvp: str | None = Query(default=None, pattern="^(pending|yes|no|maybe)$"), group: str | None = Query(default=None, max_length=40),
     limit: int = Query(default=200, ge=1, le=500), offset: int = Query(default=0, ge=0),
+    links: bool = Query(default=False, description="add each guest's personal link and ready WhatsApp message (for the organizer's list)"),
     m: Me = Depends(current_me), db: AsyncSession = Depends(get_session),
 ) -> dict:
-    await access.load(db, m, event_id)
+    a = await access.load(db, m, event_id)
     q = select(Guest).where(Guest.event_id == event_id)
     if rsvp:
         q = q.where(Guest.rsvp == rsvp)
@@ -87,7 +88,12 @@ async def list_guests(
     total = await db.scalar(select(func.count()).select_from(q.subquery()))
     rows = (await db.scalars(q.order_by(Guest.display_name, Guest.id).limit(limit).offset(offset))).all()
     await db.commit()
-    return {"total": total, "items": [guest_out(g) for g in rows]}
+    items = [guest_out(g) for g in rows]
+    if links:
+        for item, g in zip(items, rows):
+            text = invite_text(a.event, g)
+            item.update(link=invite_url(a.event, g), message=text, whatsapp_link=wa_link(security.decrypt(g.phone_enc), text) if g.phone_enc else None)
+    return {"total": total, "items": items}
 
 
 async def _guest(db: AsyncSession, event_id: int, guest_id: int) -> Guest:

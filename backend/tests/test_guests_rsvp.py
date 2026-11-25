@@ -96,3 +96,14 @@ async def test_guest_csv_for_the_caterer_is_excel_safe(client):
     r = await client.get(f"/v1/events/{e['id']}/guests.csv", headers=headers())
     assert r.status_code == 200 and r.text.startswith("﻿Nom;Groupe") and "'=SUM(A1)" in r.text and "En attente" in r.text
     assert (await client.get(f"/v1/events/{e['id']}/guests.csv", headers=headers("+2250709999001"))).status_code == 404
+
+
+async def test_list_with_links_gives_each_guest_a_ready_whatsapp_message(client):
+    e = await make_event(client)
+    await client.post(f"/v1/events/{e['id']}/guests", headers=headers(), json={"guests": [{"display_name": "Awa", "phone": "0701010101"}, {"display_name": "Sans numéro"}]})
+    plain = (await client.get(f"/v1/events/{e['id']}/guests", headers=headers())).json()["items"]
+    assert all("link" not in g for g in plain)  # secrets only on request
+    rows = {g["display_name"]: g for g in (await client.get(f"/v1/events/{e['id']}/guests?links=true", headers=headers())).json()["items"]}
+    assert rows["Awa"]["link"].startswith("https://eventafrik.test/i/") and rows["Awa"]["whatsapp_link"].startswith("https://wa.me/2250701010101?text=")
+    assert rows["Sans numéro"]["whatsapp_link"] is None and rows["Sans numéro"]["link"]
+    assert (await client.get(f"/v1/events/{e['id']}/guests?links=true", headers=headers("+2250709999001"))).status_code == 404

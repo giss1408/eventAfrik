@@ -29,6 +29,7 @@ services:
       web: {condition: service_healthy}
     environment:
       API_URL: http://eventafrik-web:8000
+      AUTH_URL: http://auth-web:8000
       PUBLIC_SITE_URL: ${SITE_URL:-http://eventafrik.localhost:8080}
       ALLOWED_ORIGINS: ${SITE_ORIGINS:-eventafrik.localhost:8080}
       SANDBOX_UI: ${SANDBOX_UI:-0}

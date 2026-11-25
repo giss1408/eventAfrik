@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormMemory } from "@/lib/use-form-memory";
 import { useActionState, useState } from "react";
 import { contributeAction, type FormState } from "@/app/actions";
 import { COPY, fcfa } from "@/lib/format";
@@ -9,6 +10,7 @@ export function ContributeForm({ event }: { event: PublicEvent }) {
   const copy = COPY[event.tone];
   const hommage = event.tone === "hommage";
   const [state, action, pending] = useActionState<FormState, FormData>(contributeAction.bind(null, event.slug), {});
+  const { ref, remember } = useFormMemory(state);
   const [amount, setAmount] = useState<string>("");
   const [anonymous, setAnonymous] = useState(hommage);
   // one key per opened form: a double tap or a retry cannot charge twice
@@ -21,7 +23,7 @@ export function ContributeForm({ event }: { event: PublicEvent }) {
       <div className="wrap">
         <h2 id="h-don">{copy.giveTitle}</h2>
         <p className="lead">{copy.giveHint}</p>
-        <form action={action} className="form" aria-describedby={state.error ? "don-error" : undefined}>
+        <form ref={ref} action={(fd) => { remember(fd); action(fd); }} className="form" aria-describedby={state.error ? "don-error" : undefined}>
           <input type="hidden" name="key" value={key} />
           <fieldset className="amounts">
             <legend>Montant</legend>
