@@ -5,21 +5,49 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import security
+from app.config import get_settings
 from app.db import get_session
 from app.deps import AdminMe, Me, current_admin, current_me
 from app.errors import Conflict, NotFound
-from app.models import DirectTransfer, Event, PlatformFee, Vendor, Wallet
+from app.models import DirectTransfer, Event, PlatformFee, PlatformPrice, Vendor, Wallet
 from app.routers.direct import new_wallet, retire, wallet_out
 from app.routers.public import _ref
 from app.routers.quotes import my_vendor
-from app.schemas import DeclareIn, FeeIn, WalletIn
+from app.schemas import DeclareIn, FeeIn, PricesIn, WalletIn
 from app.services import access, audit, direct, fees
 
 router = APIRouter(prefix="/v1", tags=["fees"])
 _OPEN = ("pending", "declared", "disputed")
+
+
+# ---- our prices ----------------------------------------------------------------------------------------------------------------------------
+
+def _prices_out(p: PlatformPrice | None) -> dict:
+    return {"event_fee_xof": p.event_fee_xof if p else 0, "vendor_monthly_fee_xof": p.vendor_monthly_fee_xof if p else 0, "updated_at": p.updated_at if p else None,
+            "charged": get_settings().direct}  # prices only apply in direct mode (the other modes take a commission)
+
+
+@router.get("/admin/prices")
+async def get_prices(_: AdminMe = Depends(current_admin), db: AsyncSession = Depends(get_session)) -> dict:
+    return _prices_out(await fees.prices(db))
+
+
+@router.put("/admin/prices")
+async def set_prices(body: PricesIn, a: AdminMe = Depends(current_admin), db: AsyncSession = Depends(get_session)) -> dict:
+    """A new price applies to everything not yet sent: a payment already declared keeps the amount the payer was asked for."""
+    await a.require_recent_password()
+    await db.execute(insert(PlatformPrice).values(id=1, event_fee_xof=0, vendor_monthly_fee_xof=0, updated_by=f"admin:{a.id}", updated_at=datetime.now().astimezone()).on_conflict_do_nothing())
+    p = await db.scalar(select(PlatformPrice).where(PlatformPrice.id == 1).with_for_update())
+    changes = {k: [getattr(p, k), getattr(body, k)] for k in ("event_fee_xof", "vendor_monthly_fee_xof")}
+    p.event_fee_xof, p.vendor_monthly_fee_xof = body.event_fee_xof, body.vendor_monthly_fee_xof
+    p.updated_by, p.updated_at = f"admin:{a.id}", datetime.now().astimezone()
+    audit.record(db, actor=f"admin:{a.id}", action="prices.changed", entity="price", entity_id=1, **changes)
+    await db.commit()
+    return _prices_out(p)
 
 
 # ---- our own numbers ----------------------------------------------------------------------------------------------------------------------
@@ -106,7 +134,7 @@ async def _event(db: AsyncSession, m: Me, event_id: int, *, lock: bool = False) 
 @router.get("/fees/events/{event_id}")
 async def event_fee(event_id: int, m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> dict:
     a = await _event(db, m, event_id)
-    out = await _state(db, due=await fees.event_due(db, a.event), price=fees.event_price(a.event), where=(PlatformFee.event_id == event_id,))
+    out = await _state(db, due=await fees.event_due(db, a.event), price=await fees.event_price(db, a.event), where=(PlatformFee.event_id == event_id,))
     await db.commit()
     return out
 
@@ -116,13 +144,13 @@ async def start_event_fee(event_id: int, body: FeeIn, m: Me = Depends(current_me
     a = await _event(db, m, event_id, lock=True)
     if not await fees.event_due(db, a.event):
         raise Conflict("nothing_due", "Rien à payer pour cet événement.")
-    return await _start(db, m, body.operator, fees.event_price(a.event), PlatformFee.event_id == event_id, kind="event", event_id=event_id)
+    return await _start(db, m, body.operator, await fees.event_price(db, a.event), PlatformFee.event_id == event_id, kind="event", event_id=event_id)
 
 
 @router.get("/fees/vendor")
 async def vendor_fee(m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> dict:
     v = await my_vendor(db, m)
-    out = await _state(db, due=await fees.vendor_due(db, v.id), price=fees.vendor_price(), where=(PlatformFee.vendor_id == v.id,))
+    out = await _state(db, due=await fees.vendor_due(db, v.id), price=await fees.vendor_price(db), where=(PlatformFee.vendor_id == v.id,))
     return {**out, "paid_until": await fees.paid_until(db, v.id)}
 
 
@@ -131,9 +159,10 @@ async def start_vendor_fee(body: FeeIn, m: Me = Depends(current_me), db: AsyncSe
     """The next month, also before the current one ends: paid days are added, none are lost."""
     v = await my_vendor(db, m)
     await db.execute(select(Vendor.id).where(Vendor.id == v.id).with_for_update())
-    if not fees.vendor_price():
+    price = await fees.vendor_price(db)
+    if not price:
         raise Conflict("nothing_due", "L'abonnement est gratuit pour le moment.")
-    return await _start(db, m, body.operator, fees.vendor_price(), PlatformFee.vendor_id == v.id, kind="vendor_month", vendor_id=v.id)
+    return await _start(db, m, body.operator, price, PlatformFee.vendor_id == v.id, kind="vendor_month", vendor_id=v.id)
 
 
 async def _my_fee(db: AsyncSession, m: Me, ref: str, *, lock: bool = False) -> PlatformFee:
@@ -174,14 +203,17 @@ async def declare_fee(ref: str, body: DeclareIn | None = None, m: Me = Depends(c
 @router.get("/admin/fees")
 async def fees_waiting(status: str = Query(default="declared", pattern="^(pending|declared|succeeded|disputed)$"), limit: int = Query(default=100, ge=1, le=500),
                        _: AdminMe = Depends(current_admin), db: AsyncSession = Depends(get_session)) -> list[dict]:
+    # what waits: oldest first; what is confirmed: newest first, with the thank-you to send
+    order = (PlatformFee.completed_at.desc(),) if status == "succeeded" else (DirectTransfer.declared_at.nulls_last(), PlatformFee.id)
     rows = (await db.execute(select(PlatformFee, DirectTransfer, Wallet).join(DirectTransfer, DirectTransfer.fee_id == PlatformFee.id).join(Wallet, Wallet.id == DirectTransfer.wallet_id)
-                             .where(PlatformFee.status == status).order_by(DirectTransfer.declared_at.nulls_last(), PlatformFee.id).limit(limit))).all()
+                             .where(PlatformFee.status == status).order_by(*order).limit(limit))).all()
     out = []
     for f, t, w in rows:
         subject = (await db.get(Event, f.event_id)).title if f.event_id else (await db.get(Vendor, f.vendor_id)).business_name
         out.append({"ref": f.public_ref, "reference": direct.reference(f.public_ref), "status": f.status, "kind": f.kind, "subject": subject, "event_id": f.event_id, "vendor_id": f.vendor_id,
                     "amount_xof": f.amount_xof, "operator": w.operator, "to_number": security.decrypt(w.number_enc), "from_phone": security.decrypt(f.payer_phone_enc),
-                    "txn_id": t.txn_id, "declared_at": t.declared_at})
+                    "txn_id": t.txn_id, "declared_at": t.declared_at, "completed_at": f.completed_at,
+                    **({"thank_you": direct.thank_fee(f, t)} if f.status == "succeeded" else {})})
     return out
 
 

@@ -15,12 +15,16 @@ from tests.test_quotes import MARIAM, body, vendor
 OURS = {"operator": "wave", "number": "0708080808", "holder_name": "eventAfrik SARL"}
 
 
+async def set_prices(client, event: int = 5_000, vendor_month: int = 10_000) -> dict:
+    r = await client.put("/v1/admin/prices", headers=admin_headers(), json={"event_fee_xof": event, "vendor_monthly_fee_xof": vendor_month})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
 @pytest.fixture(autouse=True)
-def direct_mode(monkeypatch):
-    s = get_settings()
-    monkeypatch.setattr(s, "payment_mode", "direct")
-    monkeypatch.setattr(s, "event_fee_xof", 5_000)
-    monkeypatch.setattr(s, "vendor_monthly_fee_xof", 10_000)
+async def direct_mode(monkeypatch, client, _clean):
+    monkeypatch.setattr(get_settings(), "payment_mode", "direct")
+    await set_prices(client)
 
 
 async def platform_wallet(client) -> None:
@@ -109,11 +113,10 @@ async def test_funerals_are_free(client):
 
 
 async def test_nothing_is_charged_when_the_price_is_zero_or_outside_direct_mode(client, monkeypatch):
-    s = get_settings()
-    monkeypatch.setattr(s, "event_fee_xof", 0)
+    await set_prices(client, event=0)
     assert (await publish(client, await draft(client))).status_code == 200
-    monkeypatch.setattr(s, "event_fee_xof", 5_000)
-    monkeypatch.setattr(s, "payment_mode", "sandbox")
+    await set_prices(client)
+    monkeypatch.setattr(get_settings(), "payment_mode", "sandbox")
     assert (await publish(client, await draft(client))).status_code == 200
 
 
@@ -149,3 +152,58 @@ async def test_a_vendor_sends_quotes_while_her_month_is_paid_and_renewals_add_up
     assert (await send()).status_code == 409
     st = (await client.get("/v1/fees/vendor", headers=headers(MARIAM))).json()
     assert st["due"] is True and st["amount_xof"] == 10_000
+
+
+# ---- the team sets the prices ------------------------------------------------------------------------------------------------------------
+
+async def test_everything_is_free_until_the_team_sets_a_price(client):
+    async with engine.begin() as c:
+        await c.execute(text("delete from platform_price"))
+    r = await client.get("/v1/admin/prices", headers=admin_headers())
+    assert r.status_code == 200 and (r.json()["event_fee_xof"], r.json()["vendor_monthly_fee_xof"], r.json()["updated_at"]) == (0, 0, None)
+    assert (await publish(client, await draft(client))).status_code == 200
+
+
+async def test_only_the_team_with_a_fresh_proof_changes_prices(client):
+    new = {"event_fee_xof": 1, "vendor_monthly_fee_xof": 1}
+    assert (await client.get("/v1/admin/prices", headers=headers(OWNER))).status_code == 403
+    assert (await client.put("/v1/admin/prices", headers=headers(OWNER), json=new)).status_code == 403
+    assert (await client.put("/v1/admin/prices", headers=admin_headers(amr=("pwd",)), json=new)).status_code == 403  # no authenticator code
+    r = await client.put("/v1/admin/prices", headers=admin_headers(auth_time=time.time() - 3600), json=new)
+    assert r.status_code == 403 and r.json()["detail"] == "step_up_required"
+    assert (await client.get("/v1/admin/prices", headers=admin_headers())).json()["event_fee_xof"] == 5_000
+
+
+@pytest.mark.parametrize("bad", [{"event_fee_xof": -1, "vendor_monthly_fee_xof": 0}, {"event_fee_xof": 0, "vendor_monthly_fee_xof": 10_000_001}, {"event_fee_xof": 5000}, {"event_fee_xof": 1.5, "vendor_monthly_fee_xof": 0}])
+async def test_silly_prices_are_refused(client, bad):
+    assert (await client.put("/v1/admin/prices", headers=admin_headers(), json=bad)).status_code == 422
+
+
+async def test_a_price_change_is_audited_and_applies_to_unpaid_fees_only(client):
+    await platform_wallet(client)
+    waiting, declared = await draft(client), await draft(client)
+    start = lambda e: client.post(f"/v1/fees/events/{e['id']}", headers=headers(OWNER), json={})
+    await start(waiting)
+    ref = (await start(declared)).json()["ref"]
+    await client.post(f"/v1/fees/{ref}/declare", headers=headers(OWNER))
+    out = await set_prices(client, event=7_500)
+    assert out["event_fee_xof"] == 7_500 and out["updated_at"]
+    assert (await start(waiting)).json()["amount_xof"] == 7_500  # not paid yet: today's price
+    assert (await start(declared)).json()["amount_xof"] == 5_000  # already sent: what she was asked to send
+    async with engine.connect() as c:
+        detail = (await c.execute(text("select detail from audit_log where action = 'prices.changed' order by id desc limit 1"))).scalar_one()
+    assert detail == {"event_fee_xof": [5_000, 7_500], "vendor_monthly_fee_xof": [10_000, 10_000]}
+
+
+async def test_confirmed_payments_come_with_their_thank_you_newest_first(client):
+    await platform_wallet(client)
+    refs = []
+    for _ in range(2):
+        e = await draft(client)
+        ref = (await client.post(f"/v1/fees/events/{e['id']}", headers=headers(OWNER), json={})).json()["ref"]
+        await client.post(f"/v1/fees/{ref}/declare", headers=headers(OWNER))
+        await team_confirms(client, ref)
+        refs.append(ref)
+    done = (await client.get("/v1/admin/fees?status=succeeded", headers=admin_headers())).json()
+    assert [f["ref"] for f in done] == refs[::-1] and "wa.me/2250701020304" in done[0]["thank_you"]["whatsapp_link"]
+    assert all("thank_you" not in f for f in (await client.get("/v1/admin/fees", headers=admin_headers())).json())

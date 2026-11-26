@@ -29,21 +29,27 @@ Confirming is also allowed from `pending`, `expired` and `disputed`: money the r
 |---|---|---|
 | Cagnotte / condolence gift | the family member who owns the number | `/app/evenements/<id>/cagnotte` |
 | Vendor invoice | the vendor | `/app/prestataire/factures` |
-| Our fees | eventAfrik | admin API `/v1/admin/fees` |
+| Our fees | eventAfrik | admin screen `/equipe` |
 
 ## Our fees (direct mode)
 
-No commission can be taken from money we never see, so eventAfrik charges `EVA_EVENT_FEE_XOF` once per event (funerals free), needed to publish,
-and `EVA_VENDOR_MONTHLY_FEE_XOF` per 30 days, needed to send a quote. Both default to 0.
+No commission can be taken from money we never see, so eventAfrik charges a fee once per event (funerals free), needed to publish, and a vendor
+subscription per 30 days, needed to send a quote. **The team sets both prices in the admin screen**; until then everything is free.
 
-The team (admin app token with authenticator code; password again for each change):
+### Admin screen: `/equipe` on the web app
 
-```
-POST   /v1/admin/wallets                {"operator":"wave","number":"07...","holder_name":"..."}   our receiving number
-GET    /v1/admin/fees?status=declared    what to look for on our account
-POST   /v1/admin/fees/<ref>/confirm      returns the WhatsApp thank-you link
-POST   /v1/admin/fees/<ref>/not-received
-```
+Sign in with an `auth` account that has the `platform_admin` role for `eventafrik` (phone or e-mail, password, authenticator code). A super admin
+of `auth` creates it (`POST /v1/admin/staff` with `"product":"eventafrik","role":"platform_admin"`); the temporary password must be changed at the
+first sign-in. The team session is separate from an organizer's.
+
+| On the screen | API |
+|---|---|
+| Our prices (FCFA, 0 = free) | `GET` / `PUT /v1/admin/prices` |
+| Our receiving numbers | `/v1/admin/wallets` |
+| Payments to confirm, "not found", thank-you | `/v1/admin/fees` |
+
+Every change needs password + a new code within the last 5 minutes and is audited (price changes with old and new value). A new price applies to
+payments not yet declared; a declared one keeps the amount the payer was asked for. Register a receiving number **before** setting a price.
 
 ## Limits (be honest with users)
 

@@ -559,3 +559,19 @@ class DirectTransfer(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     decided_by: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = _ts()
+
+
+class PlatformPrice(Base):
+    """What eventAfrik charges in direct mode, set by the team in the admin screen (one row, id = 1; no row = everything free).
+    Every change is in the audit log with the old and the new price."""
+
+    __tablename__ = "platform_price"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_price_single_row"),
+        CheckConstraint("event_fee_xof between 0 and 10000000 and vendor_monthly_fee_xof between 0 and 10000000", name="ck_price_range"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    event_fee_xof: Mapped[int] = mapped_column(BigInteger, default=0)  # once per event; funerals are always free
+    vendor_monthly_fee_xof: Mapped[int] = mapped_column(BigInteger, default=0)  # per 30 days
+    updated_by: Mapped[str] = mapped_column(String(64))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

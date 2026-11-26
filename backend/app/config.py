@@ -2,7 +2,7 @@ import base64
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from regisse_kit.db_url import to_asyncpg_url
 
@@ -48,9 +48,6 @@ class Settings(BaseSettings):
     vendor_commission_bps: int = 800  # 8 % of what a client pays a vendor through the platform; cash recorded by the vendor carries none
     deal_max_total_xof: int = 1_000_000_000
 
-    # What eventAfrik charges in `direct` mode, where no commission can be taken from the money. 0 = free. Funerals are always free.
-    vendor_monthly_fee_xof: int = Field(default=0, ge=0, le=10_000_000)
-    event_fee_xof: int = Field(default=0, ge=0, le=10_000_000)
 
     # Currencies. EUR/XOF is a fixed peg (655.957, the CFA franc's anchor); USD floats, so its rate is SET HERE by the team and kept current (a wrong USD rate
     # shortchanges or overpays the family): FX_USD_XOF is bounded to catch a typo. Card payments add a surcharge (card_extra_bps) on top of the usual commission.

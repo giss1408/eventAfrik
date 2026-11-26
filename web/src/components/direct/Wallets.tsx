@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActionForm } from "@/components/org/ActionForm";
 import { Chip } from "@/components/org/ui";
 import { type Wallet, localNumber } from "@/lib/direct";
@@ -14,13 +15,15 @@ const Password = ({ id }: { id: string }) => (
 );
 
 /** The number that receives the money. Changing it always asks for the password again. */
-export function Wallets({ wallets, canManage, add, remove, approve, note }: {
+export function Wallets({ wallets, canManage, add, remove, approve, note, proof = (id: string) => <Password id={id} /> }: {
   wallets: Wallet[];
   canManage: boolean;
   add: Action;
   remove: (id: number) => Action;
   approve?: (id: number) => Action;
   note: string;
+  /** What proves identity inside each form: the password by default; nothing where the page unlocks changes as a whole. */
+  proof?: (id: string) => ReactNode;
 }) {
   return (
     <section className="panel">
@@ -38,13 +41,13 @@ export function Wallets({ wallets, canManage, add, remove, approve, note }: {
             {w.can_approve && approve && (
               <details className="more" open>
                 <summary>Votre signature est attendue : vérifiez le numéro et le nom</summary>
-                <ActionForm action={approve(w.id)} submit="Valider ce numéro"><Password id={`ok-${w.id}`} /></ActionForm>
+                <ActionForm action={approve(w.id)} submit="Valider ce numéro">{proof(`ok-${w.id}`)}</ActionForm>
               </details>
             )}
             {canManage && (
               <details className="more">
                 <summary>Retirer ce numéro</summary>
-                <ActionForm action={remove(w.id)} submit="Retirer" variant="danger"><Password id={`rm-${w.id}`} /></ActionForm>
+                <ActionForm action={remove(w.id)} submit="Retirer" variant="danger">{proof(`rm-${w.id}`)}</ActionForm>
               </details>
             )}
           </li>
@@ -72,7 +75,7 @@ export function Wallets({ wallets, canManage, add, remove, approve, note }: {
               <input id="w-holder" name="holder" required minLength={2} maxLength={80} />
               <p className="hint">Le payeur le compare avant d&apos;envoyer.</p>
             </div>
-            <Password id="w-password" />
+            {proof("w-password")}
           </ActionForm>
         </details>
       )}

@@ -68,3 +68,20 @@ export function localNumber(e164: string): string {
 
 /** A tel: link for a USSD menu: `#` must be encoded or the phone cuts the code. */
 export const telHref = (code: string) => `tel:${code.replace(/#/g, "%23")}`;
+
+export interface TeamPrices { event_fee_xof: number; vendor_monthly_fee_xof: number; updated_at: string | null; charged: boolean }
+
+export interface TeamFee {
+  ref: string;
+  reference: string;
+  kind: "event" | "vendor_month";
+  subject: string;
+  amount_xof: number;
+  operator: Operator;
+  to_number: string;
+  from_phone: string;
+  txn_id: string | null;
+  declared_at: string | null;
+  completed_at: string | null;
+  thank_you?: ThankYou | null;
+}

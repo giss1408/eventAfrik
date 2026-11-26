@@ -396,6 +396,11 @@ class DeclareIn(Strict):
     txn_id: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9 ._/-]*$")
 
 
+class PricesIn(Strict):
+    event_fee_xof: int = Field(ge=0, le=10_000_000)
+    vendor_monthly_fee_xof: int = Field(ge=0, le=10_000_000)
+
+
 class FeeIn(Strict):
     operator: Literal[*PAYOUT_PROVIDERS] | None = None  # type: ignore[valid-type]
 
