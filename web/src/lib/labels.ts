@@ -6,7 +6,7 @@ export const EVENT_STATUS: Record<string, [string, string]> = {
 };
 export const RSVP: Record<string, [string, string]> = { pending: ["En attente", "chip-muted"], yes: ["Vient", "chip-ok"], maybe: ["Peut-être", "chip-draft"], no: ["Ne vient pas", "chip-danger"] };
 export const PAY_STATUS: Record<string, [string, string]> = {
-  pending: ["En attente", "chip-draft"], succeeded: ["Reçu", "chip-ok"], failed: ["Échoué", "chip-danger"], expired: ["Expiré", "chip-muted"], disputed: ["À vérifier", "chip-danger"],
+  pending: ["En attente", "chip-draft"], declared: ["À confirmer", "chip-draft"], succeeded: ["Reçu", "chip-ok"], failed: ["Échoué", "chip-danger"], expired: ["Expiré", "chip-muted"], disputed: ["À vérifier", "chip-danger"],
 };
 export const WD_STATUS: Record<string, [string, string]> = {
   requested: ["Signatures en attente", "chip-draft"], approved: ["Signé, en attente de paiement", "chip-ok"], paid: ["Payé", "chip-ok"], rejected: ["Refusé", "chip-danger"], cancelled: ["Annulé", "chip-muted"],
@@ -26,4 +26,4 @@ export const QUOTE_STATUS: Record<string, [string, string]> = {
 export const FULFILLMENT: Record<string, string> = { received: "Commande reçue", preparing: "En préparation", delivered: "Livrée" };
 export const INVOICE_STATUS: Record<string, [string, string]> = { open: ["À régler", "chip-draft"], paid: ["Payée", "chip-ok"] };
 export const PAY_KIND: Record<string, string> = { deposit: "Acompte", balance: "Solde", other: "Paiement" };
-export const PAY_STATE: Record<string, [string, string]> = { pending: ["En attente", "chip-draft"], succeeded: ["Reçu", "chip-ok"], failed: ["Échoué", "chip-danger"], expired: ["Expiré", "chip-muted"], disputed: ["À vérifier", "chip-danger"] };
+export const PAY_STATE: Record<string, [string, string]> = { pending: ["En attente", "chip-draft"], declared: ["À confirmer", "chip-draft"], succeeded: ["Reçu", "chip-ok"], failed: ["Échoué", "chip-danger"], expired: ["Expiré", "chip-muted"], disputed: ["À vérifier", "chip-danger"] };

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cancelWithdrawalAction, moderateAction, requestWithdrawalAction, signWithdrawalAction } from "@/app/app/actions";
+import { addWalletAction, approveWalletAction, decideTransferAction, removeWalletAction } from "@/app/app/direct-actions";
+import { Incoming } from "@/components/direct/Incoming";
+import { Wallets } from "@/components/direct/Wallets";
 import { ActionForm } from "@/components/org/ActionForm";
 import { Chip, Empty, Tile } from "@/components/org/ui";
 import { fcfa } from "@/lib/format";
 import { PAY_STATUS, PROVIDER, ROLE, WD_STATUS } from "@/lib/labels";
 import { CAN, getEvent, orgPage, parseId } from "@/lib/org";
+import type { IncomingTransfer, Wallet } from "@/lib/direct";
 import type { Balance, ContributionRow, WithdrawalRow } from "@/lib/org-types";
 
 export const metadata: Metadata = { title: "Cagnotte" };
@@ -27,6 +31,10 @@ export default async function Cagnotte({ params }: { params: Promise<{ id: strin
     orgPage<{ items: ContributionRow[] }>(`/v1/events/${id}/contributions?limit=100`),
     orgPage<WithdrawalRow[]>(`/v1/events/${id}/withdrawals`),
   ]);
+  const inbox = (status: string) => orgPage<{ items: IncomingTransfer[] }>(`/v1/events/${id}/transfers?status=${status}`).then((r) => r.items);
+  const direct = b.direct ? await Promise.all([orgPage<Wallet[]>(`/v1/events/${id}/wallets`), inbox("declared"), inbox("succeeded")]) : null;
+  // withdrawals only exist for money the platform holds (aggregator payments made before, or in the other mode)
+  const holds = !b.direct || b.gross_xof - b.direct_xof > 0 || w.length > 0;
   const hommage = e.tone === "hommage";
   const me = e.my_role!;
   const base = `/app/evenements/${id}`;
@@ -37,13 +45,22 @@ export default async function Cagnotte({ params }: { params: Promise<{ id: strin
       <section>
         <div className="tiles">
           <Tile label={hommage ? "Dons reçus" : "Total collecté"} value={fcfa(b.gross_xof)} hint={`${b.contributions} contribution${b.contributions > 1 ? "s" : ""}`} />
+          {b.direct && <Tile label="Reçu sur votre numéro" value={fcfa(b.direct_xof)} hint="Confirmé par vous, sans commission" />}
           {b.fees_xof > 0 && <Tile label="Commission eventAfrik" value={fcfa(b.fees_xof)} hint="2,5 % de chaque contribution" />}
-          <Tile label="Déjà retiré" value={fcfa(b.withdrawn_xof)} hint={b.pending_withdrawals_xof ? `${fcfa(b.pending_withdrawals_xof)} en cours` : undefined} />
-          <Tile label="Disponible" value={fcfa(b.available_xof)} hint={b.goal_xof ? `Objectif ${fcfa(b.goal_xof)}` : undefined} />
+          {holds && <><Tile label="Déjà retiré" value={fcfa(b.withdrawn_xof)} hint={b.pending_withdrawals_xof ? `${fcfa(b.pending_withdrawals_xof)} en cours` : undefined} />
+          <Tile label="Disponible" value={fcfa(b.available_xof)} hint={b.goal_xof ? `Objectif ${fcfa(b.goal_xof)}` : undefined} /></>}
         </div>
       </section>
 
-      <section className="panel">
+      {direct && (
+        <>
+          <Incoming waiting={direct[1]} confirmed={direct[2]} decide={(ref, what) => decideTransferAction.bind(null, { event: id }, ref, what)} />
+          <Wallets wallets={direct[0]} canManage={b.can_request} add={addWalletAction.bind(null, { event: id })} remove={(w) => removeWalletAction.bind(null, { event: id }, w)} approve={(w) => approveWalletAction.bind(null, id, w)}
+            note={b.signers_required.length > 1 ? `Les donateurs envoient l'argent directement sur ce numéro. Il doit être validé par ${signers}.` : "Vos invités envoient l'argent directement sur ce numéro, et vous confirmez ce que vous recevez."} />
+        </>
+      )}
+
+      {holds && <section className="panel">
         <div className="sectionhead">
           <h2>Retraits</h2>
         </div>
@@ -113,7 +130,7 @@ export default async function Cagnotte({ params }: { params: Promise<{ id: strin
         ) : (
           <p className="hint">{hommage ? `Les retraits sont demandés par ${b.signers_required.length > 1 ? "le chef de famille ou le trésorier" : ROLE[b.signers_required[0]!]}.` : "Seul l'organisateur principal peut demander un retrait."}</p>
         )}
-      </section>
+      </section>}
 
       <section className="panel">
         <div className="sectionhead">

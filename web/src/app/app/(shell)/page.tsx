@@ -4,6 +4,7 @@ import { Chip, Empty } from "@/components/org/ui";
 import { dateLong } from "@/lib/format";
 import { EVENT_STATUS, KIND, ROLE } from "@/lib/labels";
 import { CAN, getMe, orgPage, requireSession } from "@/lib/org";
+import type { ToConfirm } from "@/lib/direct";
 import type { OrgEvent, Stats } from "@/lib/org-types";
 
 export const metadata: Metadata = { title: "Mes événements" };
@@ -13,6 +14,7 @@ export default async function Home() {
   const [me, events] = await Promise.all([getMe(), orgPage<OrgEvent[]>("/v1/events")]);
   const stats = await Promise.all(events.slice(0, 24).map((e) => orgPage<Stats>(`/v1/events/${e.id}/stats`).catch(() => null)));
   void c;
+  const waiting = await orgPage<ToConfirm[]>("/v1/me/to-confirm");
   return (
     <>
       <div className="pagehead">
@@ -22,6 +24,13 @@ export default async function Home() {
         </div>
         <Link className="btn btn-primary" href="/app/evenements/nouveau">Nouvel événement</Link>
       </div>
+      {waiting.map((w) => (
+        <p key={`${w.scope}-${w.id}`} className="msg msg-info" role="status">
+          <Link href={w.scope === "event" ? `/app/evenements/${w.id}/cagnotte#a-confirmer` : "/app/prestataire/factures#a-confirmer"}>
+            <strong>{w.count} paiement{w.count > 1 ? "s" : ""} à confirmer</strong> · {w.title}
+          </Link>
+        </p>
+      ))}
       {me.display_name === "Organisateur" && (
         <p className="msg msg-info">Vos invités et votre comité verront votre nom. <Link href="/app/profil">Indiquez-le maintenant</Link>.</p>
       )}

@@ -13,9 +13,9 @@ from app.config import get_settings
 from app.db import get_session
 from app.errors import BadRequest, Conflict, NotFound
 from app.kinds import TONE
-from app.models import Contribution, Event, EventSession, Guest
+from app.models import Contribution, DirectTransfer, Event, EventSession, Guest
 from app.schemas import ClickIn, ContributionIn, RsvpIn
-from app.services import audit, fx, ledger, payments, settlement
+from app.services import audit, direct, fx, ledger, payments, settlement
 
 router = APIRouter(prefix="/v1/public", tags=["public"])
 _REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -48,6 +48,11 @@ async def _page(db: AsyncSession, e: Event) -> dict:
     st = get_settings()
     out["payment_options"] = {"mobile_money": True, "card": st.card_enabled, "currencies": list(fx.SUPPORTED) if st.card_enabled else ["XOF"], "rates": fx.rates() if st.card_enabled else {}, "card_extra_pct": st.card_extra_bps / 100}
     out["ussd"] = {"service_code": st.ussd_service_code, "code": e.ussd_code} if st.ussd_secret and e.ussd_code and e.cagnotte_enabled else None
+    if st.direct:  # no third party: payment is offered only once the family has registered the number that receives it
+        operators = [w.operator for w in await direct.active_wallets(db, event_id=e.id)]
+        out["payment_options"].update(direct=True, operators=operators)
+        out["cagnotte"]["enabled"] = out["cagnotte"]["enabled"] and bool(operators)
+        out["ussd"] = None
     if TONE[e.kind] != "hommage":
         from app.routers.registry import public_items
 
@@ -165,7 +170,7 @@ def _ref() -> str:
 
 
 def contribution_out(c: Contribution, e: Event) -> dict:
-    out = {"ref": c.public_ref, "status": c.status, "amount_xof": c.amount_xof, "currency": c.currency, "method": c.method,
+    out = {**({"direct": True} if c.provider == "direct" else {}), "ref": c.public_ref, "status": c.status, "amount_xof": c.amount_xof, "currency": c.currency, "method": c.method,
            **({"original": {"currency": c.currency, "amount_minor": c.amount_minor, "rate": float(c.fx_rate)}} if c.currency != "XOF" else {}), "event": {"title": e.title, "host_names": e.host_names, "kind": e.kind, "tone": TONE[e.kind]},
            "created_at": c.created_at, "completed_at": c.completed_at}
     if c.status == "succeeded":  # the receipt: number, payer's own name if she gave one, amount, date. The family's ledger is separate.
@@ -204,10 +209,15 @@ async def contribute(slug: str, body: ContributionIn, request: Request, idempote
             raise NotFound()
         if (await funded(db, item.id))[1] >= item.target_xof:
             raise Conflict("item_funded", "Ce cadeau est déjà entièrement financé. Merci !")
+    wallet = None
+    if s.direct:
+        if not body.donor_phone:
+            raise BadRequest("phone_required", "Indiquez votre numéro Mobile Money : le bénéficiaire retrouve ainsi votre paiement et vous remercie.")
+        wallet = await direct.choose_wallet(db, body.operator, not_ready="cagnotte_not_ready", event_id=e.id)
     anonymous = body.anonymous if body.anonymous is not None else TONE[e.kind] == "hommage"
     msg = body.message
     c = Contribution(
-        event_id=e.id, public_ref=_ref(), is_anonymous=anonymous, show_amount=body.show_amount and not anonymous, amount_xof=amount_xof, currency=body.currency, amount_minor=body.amount_minor, fx_rate=float(fx.rate(body.currency)) if body.currency != "XOF" else None, method=body.method, provider=s.payment_provider if s.payment_mode == "live" else "sandbox",
+        event_id=e.id, public_ref=_ref(), is_anonymous=anonymous, show_amount=body.show_amount and not anonymous, amount_xof=amount_xof, currency=body.currency, amount_minor=body.amount_minor, fx_rate=float(fx.rate(body.currency)) if body.currency != "XOF" else None, method=body.method, provider="direct" if wallet else s.payment_provider if s.payment_mode == "live" else "sandbox",
         donor_name=None if anonymous else body.donor_name, message=msg, message_status="none" if not msg else ("pending" if TONE[e.kind] == "hommage" else "approved"),
         donor_phone_hash=security.phone_hash(body.donor_phone) if body.donor_phone else None, donor_phone_enc=security.encrypt(body.donor_phone) if body.donor_phone else None,
         idempotency_key=idempotency_key, ip_hash=ip, item_id=item.id if item else None,
@@ -218,11 +228,16 @@ async def contribute(slug: str, body: ContributionIn, request: Request, idempote
     except IntegrityError:
         await db.rollback()
         raise Conflict("duplicate_request") from None
-    charge = await payments.get_provider(body.method).charge(public_ref=c.public_ref, amount_xof=c.amount_xof, donor_phone=body.donor_phone, currency=c.currency, amount_minor=c.amount_minor, method=c.method)  # raises Unavailable: nothing is kept
-    c.provider_ref = charge.provider_ref
+    if wallet:
+        c.provider_ref = f"direct-{c.public_ref}"
+        db.add(DirectTransfer(public_ref=c.public_ref, wallet_id=wallet.id, contribution_id=c.id, payer_phone_enc=c.donor_phone_enc))
+        pay_url = None
+    else:
+        charge = await payments.get_provider(body.method).charge(public_ref=c.public_ref, amount_xof=c.amount_xof, donor_phone=body.donor_phone, currency=c.currency, amount_minor=c.amount_minor, method=c.method)  # raises Unavailable: nothing is kept
+        c.provider_ref, pay_url = charge.provider_ref, charge.pay_url
     audit.record(db, actor="public", action="contribution.created", event_id=e.id, entity="contribution", entity_id=c.id, amount=c.amount_xof)
     await db.commit()
-    return {**contribution_out(c, e), "pay_url": charge.pay_url}
+    return {**contribution_out(c, e), "pay_url": pay_url}
 
 
 async def _contribution(db: AsyncSession, ref: str) -> tuple[Contribution, Event]:

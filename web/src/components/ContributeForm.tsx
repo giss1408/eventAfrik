@@ -4,6 +4,7 @@ import { useFormMemory } from "@/lib/use-form-memory";
 import { useActionState, useState } from "react";
 import { contributeAction, type FormState } from "@/app/actions";
 import { COPY, fcfa } from "@/lib/format";
+import { PROVIDER } from "@/lib/labels";
 import type { PublicEvent } from "@/lib/types";
 
 export function ContributeForm({ event }: { event: PublicEvent }) {
@@ -17,6 +18,8 @@ export function ContributeForm({ event }: { event: PublicEvent }) {
   const [key] = useState(() => crypto.randomUUID());
   const n = Number(amount.replace(/\s/g, ""));
   const valid = Number.isInteger(n) && n > 0;
+  const direct = !!event.payment_options?.direct;
+  const operators = event.payment_options?.operators ?? [];
 
   return (
     <section className="section" id="don" aria-labelledby="h-don">
@@ -56,10 +59,19 @@ export function ContributeForm({ event }: { event: PublicEvent }) {
               )}
             </>
           )}
+          {direct && operators.length > 1 && (
+            <fieldset className="amounts">
+              <legend>Payer avec</legend>
+              {operators.map((o) => (
+                <label key={o} className="chip"><input type="radio" name="operator" value={o} required /><span>{PROVIDER[o]}</span></label>
+              ))}
+            </fieldset>
+          )}
+          {direct && operators.length === 1 && <input type="hidden" name="operator" value={operators[0]} />}
           <div className="field">
             <label htmlFor="phone">Votre numéro Mobile Money</label>
-            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="07 01 02 03 04" />
-            <p className="hint">Pour valider le paiement sur votre téléphone. Il n&apos;est pas affiché.</p>
+            <input id="phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="07 01 02 03 04" required={direct} />
+            <p className="hint">{direct ? "La famille s'en sert pour retrouver votre paiement et vous remercier. Il n'apparaît jamais sur la page publique." : "Pour valider le paiement sur votre téléphone. Il n'est pas affiché."}</p>
           </div>
           <div className="field">
             <label htmlFor="message">{hommage ? "Un message de condoléances (facultatif)" : "Un message (facultatif)"}</label>

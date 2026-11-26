@@ -184,6 +184,7 @@ class ContributionIn(Strict):
     currency: Literal["XOF", "EUR", "USD"] = "XOF"
     amount_minor: int | None = Field(default=None, gt=0, le=100_000_000)  # cents, for EUR and USD
     method: Literal["mobile_money", "card"] = "mobile_money"
+    operator: Literal[*PAYOUT_PROVIDERS] | None = None  # type: ignore[valid-type]  # direct mode: which of the recipient's numbers
     donor_name: str | None = Field(default=None, max_length=80)
     donor_phone: str | None = None
     item_id: int | None = Field(default=None, gt=0)  # a gift of the registry
@@ -366,6 +367,37 @@ class AcceptIn(Strict):
 
 class PayIn(Strict):
     kind: Literal["deposit", "balance"]
+    operator: Literal[*PAYOUT_PROVIDERS] | None = None  # type: ignore[valid-type]
+    payer_phone: str | None = None  # direct mode, when the quote carries no client number
+
+    @field_validator("payer_phone")
+    @classmethod
+    def _p(cls, v: str | None) -> str | None:
+        return phone_e164(v) if v else None
+
+
+class WalletIn(Strict):
+    operator: Literal[*PAYOUT_PROVIDERS]  # type: ignore[valid-type]
+    number: str
+    holder_name: str = Field(min_length=2, max_length=80)
+
+    @field_validator("number")
+    @classmethod
+    def _p(cls, v: str) -> str:
+        return phone_e164(v)
+
+    @field_validator("holder_name")
+    @classmethod
+    def _c(cls, v):
+        return clean(v) or ""
+
+
+class DeclareIn(Strict):
+    txn_id: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9 ._/-]*$")
+
+
+class FeeIn(Strict):
+    operator: Literal[*PAYOUT_PROVIDERS] | None = None  # type: ignore[valid-type]
 
 
 class ClickIn(Strict):

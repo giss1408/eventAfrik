@@ -165,7 +165,7 @@ class Contribution(Base):
     __table_args__ = (
         CheckConstraint("amount_xof > 0", name="ck_contribution_amount"),
         CheckConstraint("fee_xof >= 0 and fee_xof <= amount_xof", name="ck_contribution_fee"),
-        CheckConstraint("status in ('pending','succeeded','failed','expired','disputed')", name="ck_contribution_status"),
+        CheckConstraint("status in ('pending','declared','succeeded','failed','expired','disputed')", name="ck_contribution_status"),
         CheckConstraint("message_status in ('none','pending','approved','hidden')", name="ck_contribution_msg"),
         UniqueConstraint("provider", "provider_ref", name="uq_contribution_provider_ref"),
         UniqueConstraint("event_id", "idempotency_key", name="uq_contribution_idem"),
@@ -375,7 +375,7 @@ class InvoicePayment(Base):
         CheckConstraint("amount_xof > 0", name="ck_ipay_amount"),
         CheckConstraint("fee_xof >= 0 and fee_xof <= amount_xof", name="ck_ipay_fee"),
         CheckConstraint("kind in ('deposit','balance','other')", name="ck_ipay_kind"),
-        CheckConstraint("status in ('pending','succeeded','failed','expired','disputed')", name="ck_ipay_status"),
+        CheckConstraint("status in ('pending','declared','succeeded','failed','expired','disputed')", name="ck_ipay_status"),
         UniqueConstraint("provider", "provider_ref", name="uq_ipay_provider_ref"),
         UniqueConstraint("invoice_id", "idempotency_key", name="uq_ipay_idem"),
         Index("ix_ipay_ip", "ip_hash", "created_at"),
@@ -485,4 +485,77 @@ class RideContact(Base):
     guest_id: Mapped[int] = mapped_column(ForeignKey("guest.id", name="fk_contact_guest", ondelete="CASCADE"), index=True)
     seats: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = _ts()
+
+
+class Wallet(Base):
+    """A Mobile Money number that RECEIVES money directly: a family's (per event), a vendor's, or eventAfrik's own (platform).
+    A row is never edited: changing the number makes a new row, so a payment already started keeps pointing at the number the payer was shown."""
+
+    __tablename__ = "wallet"
+    __table_args__ = (
+        CheckConstraint("operator in ('wave','orange','mtn','moov')", name="ck_wallet_operator"),
+        CheckConstraint("status in ('proposed','active','retired')", name="ck_wallet_status"),
+        CheckConstraint("(owner_kind = 'event' and event_id is not null and vendor_id is null and member_id is not null) or "
+                        "(owner_kind = 'vendor' and vendor_id is not null and event_id is null) or "
+                        "(owner_kind = 'platform' and event_id is null and vendor_id is null)", name="ck_wallet_owner"),
+        Index("uq_wallet_event_active", "event_id", "operator", unique=True, postgresql_where=text("status = 'active' and owner_kind = 'event'")),
+        Index("uq_wallet_vendor_active", "vendor_id", "operator", unique=True, postgresql_where=text("status = 'active' and owner_kind = 'vendor'")),
+        Index("uq_wallet_platform_active", "operator", unique=True, postgresql_where=text("status = 'active' and owner_kind = 'platform'")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    owner_kind: Mapped[str] = mapped_column(String(8))
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("event.id"), index=True)
+    vendor_id: Mapped[int | None] = mapped_column(ForeignKey("vendor.id"), index=True)
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("event_member.id"))  # an event wallet: whose phone it is, so who confirms
+    operator: Mapped[str] = mapped_column(String(10))
+    number_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    holder_name: Mapped[str] = mapped_column(String(80))  # the name the operator shows the payer: lets her check she pays the right person
+    status: Mapped[str] = mapped_column(String(8), default="active")
+    created_by: Mapped[str] = mapped_column(String(64))
+    approved_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _ts()
+
+
+class PlatformFee(Base):
+    """What a family (per event) or a vendor (per month) pays eventAfrik in direct mode. Confirmed by the team when the money is on its wallet."""
+
+    __tablename__ = "platform_fee"
+    __table_args__ = (
+        CheckConstraint("amount_xof > 0", name="ck_fee_amount"),
+        CheckConstraint("status in ('pending','declared','succeeded','expired','disputed')", name="ck_fee_status"),
+        CheckConstraint("(kind = 'event' and event_id is not null and vendor_id is null) or (kind = 'vendor_month' and vendor_id is not null and event_id is null)", name="ck_fee_subject"),
+        Index("ix_fee_status", "status"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    public_ref: Mapped[str] = mapped_column(String(20), unique=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("event.id"), index=True)
+    vendor_id: Mapped[int | None] = mapped_column(ForeignKey("vendor.id"), index=True)
+    amount_xof: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    payer_id: Mapped[int] = mapped_column(ForeignKey("person.id"), index=True)
+    payer_phone_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    covers_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # a vendor's month: paid until then
+    created_at: Mapped[datetime] = _ts()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DirectTransfer(Base):
+    """The wallet-to-wallet part of one payment: where it was sent and what happened. The STATUS lives on the payment it belongs to
+    (exactly one of: a contribution, an invoice payment, a platform fee)."""
+
+    __tablename__ = "direct_transfer"
+    __table_args__ = (CheckConstraint("num_nonnulls(contribution_id, invoice_payment_id, fee_id) = 1", name="ck_transfer_one_subject"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    public_ref: Mapped[str] = mapped_column(String(20), unique=True)  # the payment's own unguessable reference
+    wallet_id: Mapped[int] = mapped_column(ForeignKey("wallet.id"), index=True)
+    contribution_id: Mapped[int | None] = mapped_column(ForeignKey("contribution.id"), unique=True)
+    invoice_payment_id: Mapped[int | None] = mapped_column(ForeignKey("invoice_payment.id"), unique=True)
+    fee_id: Mapped[int | None] = mapped_column(ForeignKey("platform_fee.id"), unique=True)
+    payer_phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)  # where the thank-you goes
+    txn_id: Mapped[str | None] = mapped_column(String(40))  # the operator's transaction number, typed by the payer
+    declared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = _ts()

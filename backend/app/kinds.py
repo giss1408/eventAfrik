@@ -15,6 +15,9 @@ DEFAULT_REQUESTERS = ("owner",)
 
 MEMBER_ROLES = ("owner", "lead", "treasurer", "member")
 PAYOUT_PROVIDERS = ("wave", "orange", "mtn", "moov")
+OPERATOR_NAMES = {"wave": "Wave", "orange": "Orange Money", "mtn": "MTN MoMo", "moov": "Moov Money"}
+# The operator's menu in Côte d'Ivoire. It only OPENS the menu: no operator is known to accept number, amount and reference in one code.
+DIAL_CODES_CI = {"orange": "#144#", "mtn": "*133#", "moov": "*155#"}
 VENDOR_CATEGORIES = ("traiteur", "fleuriste", "salle", "photo", "dj", "decor", "transport", "tenue", "autre")
 COUNTRIES = ("CI", "CM", "SN")
 

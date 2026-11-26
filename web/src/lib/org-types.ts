@@ -67,12 +67,14 @@ export interface Balance {
   goal_xof: number | null;
   signers_required: Role[];
   can_request: boolean;
+  direct: boolean;
+  direct_xof: number;
 }
 
 export interface ContributionRow {
   id: number;
   ref: string;
-  status: "pending" | "succeeded" | "failed" | "expired" | "disputed";
+  status: "pending" | "declared" | "succeeded" | "failed" | "expired" | "disputed";
   amount_xof: number;
   fee_xof: number;
   net_xof: number;
@@ -186,6 +188,8 @@ export interface VendorOverview {
   open_invoices: number;
   owed_by_clients_xof: number;
   collected_online_net_xof: number;
+  collected_direct_xof: number;
+  direct: boolean;
   verified: boolean;
 }
 
@@ -198,7 +202,7 @@ export interface Deal {
   };
   invoice: null | {
     number: string; status: "open" | "paid"; fulfillment: InvoiceRow["fulfillment"]; fulfillment_at: string | null; total_xof: number; deposit_xof: number; paid_xof: number; remaining_xof: number;
-    deposit_due_xof: number; created_at: string; can_pay: boolean; payments: { ref: string; amount_xof: number; kind: string; status: string; at: string }[];
+    deposit_due_xof: number; created_at: string; can_pay: boolean; direct?: boolean; operators?: string[]; needs_phone?: boolean; payments: { ref: string; amount_xof: number; kind: string; status: string; at: string }[];
   };
   can_accept: boolean;
 }

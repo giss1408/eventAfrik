@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { sandboxSettleAction } from "@/app/actions";
 import { Footer } from "@/components/Footer";
 import { PrintButton, ReceiptLive } from "@/components/ReceiptLive";
@@ -12,6 +13,7 @@ type Props = { params: Promise<{ ref: string }> };
 export default async function Receipt({ params }: Props) {
   const { ref } = await params;
   const c = await getContribution(ref);
+  if (c.direct && c.status !== "succeeded") redirect(`/p/${c.ref}`); // paying and waiting happen on the payment page
   const tone = c.event.tone;
   const when = (iso: string) => `${dayLong(iso, "Africa/Abidjan")} à ${hour(iso, "Africa/Abidjan")}`;
   return (

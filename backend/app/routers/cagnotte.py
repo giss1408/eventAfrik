@@ -16,7 +16,8 @@ from app.db import get_session
 from app.deps import Me, current_me
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
 from app.kinds import requesters, signers
-from app.models import Contribution, EventMember, Withdrawal, WithdrawalSignature
+from app.kinds import OPERATOR_NAMES
+from app.models import Contribution, DirectTransfer, EventMember, Wallet, Withdrawal, WithdrawalSignature
 from app.schemas import MessageModeration, WithdrawalIn
 from app.services import access, audit, ledger
 
@@ -33,7 +34,7 @@ async def cagnotte(event_id: int, m: Me = Depends(current_me), db: AsyncSession 
     a = await access.load(db, m, event_id, access.MONEY_VIEW)
     b = await ledger.balance(db, event_id)
     await db.commit()
-    return {**b, "goal_xof": a.event.cagnotte_goal_xof, "currency": "XOF", "signers_required": list(signers(a.event.kind)), "can_request": a.member.role in requesters(a.event.kind)}
+    return {**b, "goal_xof": a.event.cagnotte_goal_xof, "currency": "XOF", "direct": get_settings().direct, "signers_required": list(signers(a.event.kind)), "can_request": a.member.role in requesters(a.event.kind)}
 
 
 def contribution_row(c: Contribution) -> dict:
@@ -43,7 +44,7 @@ def contribution_row(c: Contribution) -> dict:
 
 
 @router.get("/events/{event_id}/contributions")
-async def contributions(event_id: int, status: str | None = Query(default=None, pattern="^(pending|succeeded|failed|expired|disputed)$"),
+async def contributions(event_id: int, status: str | None = Query(default=None, pattern="^(pending|declared|succeeded|failed|expired|disputed)$"),
                         limit: int = Query(default=100, ge=1, le=500), offset: int = Query(default=0, ge=0), m: Me = Depends(current_me), db: AsyncSession = Depends(get_session)) -> dict:
     await access.load(db, m, event_id, access.MONEY_VIEW)
     q = select(Contribution).where(Contribution.event_id == event_id)
@@ -65,12 +66,13 @@ async def contributions_csv(event_id: int, m: Me = Depends(current_me), db: Asyn
     """The family's (or the company's) accountable record: opens in Excel, one row per payment, commission shown."""
     a = await access.load(db, m, event_id, access.MONEY_VIEW)
     rows = (await db.scalars(select(Contribution).where(Contribution.event_id == event_id, Contribution.status == "succeeded").order_by(Contribution.completed_at))).all()
+    direct_operator = dict((await db.execute(select(DirectTransfer.contribution_id, Wallet.operator).join(Wallet, Wallet.id == DirectTransfer.wallet_id).where(Wallet.event_id == event_id))).all())
     out = io.StringIO()
     w = csv.writer(out, delimiter=";")
     w.writerow(["Reçu", "Date", "Donateur", "Montant FCFA", "Commission FCFA", "Net FCFA", "Moyen", "Montant payé", "Message"])
     for c in rows:
         w.writerow([f"EA-{c.public_ref[:8]}", c.completed_at.strftime("%Y-%m-%d %H:%M"), _csv_cell("Anonyme" if c.is_anonymous or not c.donor_name else c.donor_name), c.amount_xof, c.fee_xof, c.amount_xof - c.fee_xof,
-                    {"mobile_money": "Mobile Money", "card": "Carte", "ussd": "USSD"}.get(c.method, c.method), f"{c.amount_minor / 100:.2f} {c.currency}" if c.currency != "XOF" else "",
+                    f"Direct ({OPERATOR_NAMES[direct_operator[c.id]]})" if c.id in direct_operator else {"mobile_money": "Mobile Money", "card": "Carte", "ussd": "USSD"}.get(c.method, c.method), f"{c.amount_minor / 100:.2f} {c.currency}" if c.currency != "XOF" else "",
                     _csv_cell(c.message if c.message_status == "approved" else "")])
     audit.record(db, actor=str(m.id), action="ledger.exported", event_id=event_id, entity="event", entity_id=event_id)
     await db.commit()

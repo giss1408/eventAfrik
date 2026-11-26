@@ -167,3 +167,9 @@ textarea { resize: vertical; }
   .tone { background: #fff; color: #000; }
   .receipt { border-color: #000; }
 }
+
+/* direct Mobile Money: one thing per step, the number readable at arm's length */
+.paysteps { display: grid; gap: 1rem; padding-left: 1.2rem; margin: 0 0 1rem; }
+.paysteps li > * { margin: 0 0 .6rem; }
+.paybig { font-size: 1.9rem; font-weight: 800; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.payactions { display: flex; flex-wrap: wrap; gap: .5rem; }

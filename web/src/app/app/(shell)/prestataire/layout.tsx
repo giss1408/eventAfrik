@@ -2,12 +2,14 @@ import type { ReactNode } from "react";
 import { Tabs } from "@/components/org/Tabs";
 import { Chip } from "@/components/org/ui";
 import { VENDOR_CATEGORY, VENDOR_STATUS } from "@/lib/labels";
-import { getMyVendor, requireSession } from "@/lib/org";
+import type { FeeState } from "@/lib/direct";
+import { getMyVendor, orgPage, requireSession } from "@/lib/org";
 
 export default async function VendorLayout({ children }: { children: ReactNode }) {
   await requireSession();
   const v = await getMyVendor();
   if (!v) return <>{children}</>;
+  const fee = await orgPage<FeeState>("/v1/fees/vendor");
   const [label, cls] = VENDOR_STATUS[v.status ?? "pending"]!;
   return (
     <>
@@ -19,7 +21,7 @@ export default async function VendorLayout({ children }: { children: ReactNode }
         </div>
         <Chip label={label} cls={cls} />
       </div>
-      <Tabs base="/app/prestataire" tabs={[{ href: "", label: "Mon profil" }, { href: "/calendrier", label: "Mon calendrier" }, { href: "/devis", label: "Devis" }, { href: "/factures", label: "Factures" }]} />
+      <Tabs base="/app/prestataire" tabs={[{ href: "", label: "Mon profil" }, { href: "/calendrier", label: "Mon calendrier" }, { href: "/devis", label: "Devis" }, { href: "/factures", label: "Factures" }, ...(fee.amount_xof ? [{ href: "/abonnement", label: "Abonnement" }] : [])]} />
       {children}
     </>
   );

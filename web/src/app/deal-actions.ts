@@ -45,13 +45,18 @@ export async function payDealAction(token: string, kind: "deposit" | "balance", 
   if (key.length < 8) return { error: "Rechargez la page et réessayez." };
   let ref: string;
   let payUrl: string | null;
+  let direct: boolean | undefined;
+  const operator = text(form.get("operator"), 8);
+  const phone = text(form.get("payer_phone"), 20);
   try {
-    const p = await postPayDeal(token, kind, key);
+    const p = await postPayDeal(token, kind, key, { ...(["wave", "orange", "mtn", "moov"].includes(operator) ? { operator } : {}), ...(phone ? { payer_phone: phone } : {}) });
+    direct = p.direct;
     ref = p.ref;
     payUrl = p.pay_url;
   } catch (e) {
     return fail(e);
   }
+  if (direct) redirect(`/p/${ref}`);
   redirect(payUrl && /^https:\/\//.test(payUrl) ? payUrl : `/d/${token}?p=${ref}`);
 }
 

@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { closeEventAction, publishAction } from "@/app/app/actions";
+import { declareFeeAction, startFeeAction } from "@/app/app/direct-actions";
+import { FeePanel } from "@/components/direct/FeePanel";
 import { ActionForm } from "@/components/org/ActionForm";
 import { CopyButton } from "@/components/org/CopyButton";
 import { VideoButton } from "@/components/org/VideoButton";
 import { Tile } from "@/components/org/ui";
 import { fcfa } from "@/lib/format";
 import { CAN, getEvent, orgPage, parseId } from "@/lib/org";
+import type { FeeState } from "@/lib/direct";
 import type { Stats } from "@/lib/org-types";
 import Link from "next/link";
 
@@ -16,6 +19,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
   const e = await getEvent(id);
   const s = await orgPage<Stats>(`/v1/events/${id}/stats`);
   const base = `/app/evenements/${id}`;
+  const fee = e.status === "draft" && CAN.money(e.my_role) ? await orgPage<FeeState>(`/v1/fees/events/${id}`) : null;
   const hommage = e.tone === "hommage";
   const answered = s.guests - s.rsvp.pending.guests;
   const pct = (n: number) => (s.guests ? Math.round((n / s.guests) * 100) : 0);
@@ -45,6 +49,7 @@ export default async function Overview({ params }: { params: Promise<{ id: strin
           {CAN.edit(e.my_role) && <ActionForm action={publishAction.bind(null, id)} submit="Publier la page" />}
         </section>
       )}
+      {fee?.due && <FeePanel title="Frais de publication" state={fee} start={startFeeAction.bind(null, { event: id })} declare={(ref) => declareFeeAction.bind(null, ref)} />}
       {e.status === "published" && (
         <section className="panel">
           <h2>La page est en ligne</h2>

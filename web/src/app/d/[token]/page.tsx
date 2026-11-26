@@ -7,7 +7,7 @@ import { PrintButton, ReceiptLive } from "@/components/ReceiptLive";
 import { ToneShell } from "@/components/ToneShell";
 import { getDeal, getDealPayment } from "@/lib/api";
 import { dateLong, dayLong, fcfa, hour, waLink } from "@/lib/format";
-import { FULFILLMENT } from "@/lib/labels";
+import { FULFILLMENT, PROVIDER } from "@/lib/labels";
 
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ p?: string }> };
 export const metadata: Metadata = { title: "Votre devis" };
@@ -26,6 +26,17 @@ export default async function DealPage({ params, searchParams }: Props) {
     : <DocView d={{ kind: "quote", number: q.number, vendorName: vendor.business_name, vendorCity: vendor.city, vendorPhone: vendor.contact_phone, clientName: q.client_name, subject: q.subject, eventDate: q.event_date, validUntil: q.valid_until,
         lines: q.lines, subtotal: q.subtotal_xof, vat: q.vat_xof, vatBps: q.vat_bps, total: q.total_xof, depositBps: q.deposit_bps, deposit: q.deposit_xof, notes: q.notes }} />;
   const step = inv ? STEPS.indexOf(inv.fulfillment) : -1;
+  // direct payments: which of the vendor's numbers, and the client's own number when the quote has none
+  const choice = (id: string) => inv?.direct ? (
+    <>
+      {(inv.operators?.length ?? 0) > 1 ? (
+        <div className="field"><label htmlFor={`op-${id}`}>Payer avec</label>
+          <select id={`op-${id}`} name="operator" required defaultValue=""><option value="" disabled>Choisir</option>{inv.operators!.map((o) => <option key={o} value={o}>{PROVIDER[o]}</option>)}</select>
+        </div>
+      ) : <input type="hidden" name="operator" value={inv.operators?.[0] ?? ""} />}
+      {inv.needs_phone && <div className="field"><label htmlFor={`tel-${id}`}>Votre numéro Mobile Money</label><input id={`tel-${id}`} name="payer_phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="07 01 02 03 04" /></div>}
+    </>
+  ) : null;
 
   return (
     <ToneShell tone="joyful">
@@ -92,17 +103,21 @@ export default async function DealPage({ params, searchParams }: Props) {
                     {inv.can_pay ? (
                       <div className="paychoices">
                         {inv.deposit_due_xof > 0 && (
-                          <GuestForm action={payDealAction.bind(null, token, "deposit")} submit={`Payer l'acompte · ${fcfa(inv.deposit_due_xof)}`} idempotent />
+                          <GuestForm action={payDealAction.bind(null, token, "deposit")} submit={`Payer l'acompte · ${fcfa(inv.deposit_due_xof)}`} idempotent>{choice("dep")}</GuestForm>
                         )}
-                        <GuestForm action={payDealAction.bind(null, token, "balance")} submit={inv.deposit_due_xof > 0 ? `Tout régler · ${fcfa(inv.remaining_xof)}` : `Payer le solde · ${fcfa(inv.remaining_xof)}`} primary={inv.deposit_due_xof === 0} idempotent />
+                        <GuestForm action={payDealAction.bind(null, token, "balance")} submit={inv.deposit_due_xof > 0 ? `Tout régler · ${fcfa(inv.remaining_xof)}` : `Payer le solde · ${fcfa(inv.remaining_xof)}`} primary={inv.deposit_due_xof === 0} idempotent>{choice("bal")}</GuestForm>
                       </div>
                     ) : <p className="notice">Le paiement en ligne n&apos;est pas disponible pour le moment. Contactez {vendor.business_name}.</p>}
-                    <p className="hint">Paiement par Mobile Money (Wave, Orange Money, MTN MoMo, Moov Money). Vous recevez un reçu.</p>
+                    <p className="hint">{inv.direct ? `Vous envoyez l'argent directement à ${vendor.business_name}, qui confirme l'avoir reçu.` : "Paiement par Mobile Money (Wave, Orange Money, MTN MoMo, Moov Money). Vous recevez un reçu."}</p>
                   </>
                 )}
                 {inv.payments.length > 0 && (
                   <ul className="donors">
-                    {inv.payments.map((p) => <li key={p.ref}><span>{p.kind === "deposit" ? "Acompte" : p.kind === "balance" ? "Solde" : "Paiement"} · {p.status === "pending" ? "en attente" : "reçu"}</span><span className="muted">{fcfa(p.amount_xof)}</span></li>)}
+                    {inv.payments.map((p) => {
+                      const state = p.status === "succeeded" ? "reçu" : p.status === "declared" ? "à confirmer" : p.status === "disputed" ? "pas encore retrouvé" : "en attente";
+                      const label = `${p.kind === "deposit" ? "Acompte" : p.kind === "balance" ? "Solde" : "Paiement"} · ${state}`;
+                      return <li key={p.ref}><span>{inv.direct && p.status !== "succeeded" ? <a href={`/p/${p.ref}`}>{label}</a> : label}</span><span className="muted">{fcfa(p.amount_xof)}</span></li>;
+                    })}
                   </ul>
                 )}
               </section>

@@ -1,18 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { addWalletAction, decideTransferAction, removeWalletAction } from "@/app/app/direct-actions";
+import { Incoming } from "@/components/direct/Incoming";
+import { Wallets } from "@/components/direct/Wallets";
 import { Chip, Empty } from "@/components/org/ui";
+import type { IncomingTransfer, Wallet } from "@/lib/direct";
 import { fcfa } from "@/lib/format";
 import { FULFILLMENT, INVOICE_STATUS } from "@/lib/labels";
 import { getMyVendor, orgPage } from "@/lib/org";
-import type { InvoiceRow } from "@/lib/org-types";
+import type { InvoiceRow, VendorOverview } from "@/lib/org-types";
 
 export const metadata: Metadata = { title: "Factures" };
 
 export default async function Invoices() {
   if (!(await getMyVendor())) redirect("/app/prestataire");
   const { items } = await orgPage<{ items: InvoiceRow[] }>("/v1/vendor/invoices");
+  const { direct: on } = await orgPage<VendorOverview>("/v1/vendor/overview");
+  const inbox = (status: string) => orgPage<{ items: IncomingTransfer[] }>(`/v1/vendor/transfers?status=${status}`).then((r) => r.items);
+  const direct = on ? await Promise.all([orgPage<Wallet[]>("/v1/vendor/wallets"), inbox("declared"), inbox("succeeded")]) : null;
   return (
+    <>
+    {direct && <Incoming waiting={direct[1]} confirmed={direct[2]} decide={(ref, what) => decideTransferAction.bind(null, { vendor: true }, ref, what)} />}
     <section className="panel">
       <h2>Mes factures</h2>
       <p className="muted">Une facture se crée automatiquement quand un client accepte un devis.</p>
@@ -38,5 +47,7 @@ export default async function Invoices() {
         </table>
       )}
     </section>
+    {direct && <Wallets wallets={direct[0]} canManage add={addWalletAction.bind(null, { vendor: true })} remove={(w) => removeWalletAction.bind(null, { vendor: true }, w)} note="Vos clients envoient l'argent directement sur ce numéro, et vous confirmez ce que vous recevez." />}
+    </>
   );
 }

@@ -30,6 +30,8 @@ export interface PublicEvent {
   music: string | null;
   sessions: Session[];
   cagnotte: { enabled: boolean; goal_xof: number | null; count?: number; total_xof?: number };
+  /** `direct`: no third party, the payer sends to the family's own number. */
+  payment_options?: { direct?: boolean; operators?: string[] };
 }
 
 export interface Invitation {
@@ -45,7 +47,8 @@ export interface Contributors {
 
 export interface ContributionView {
   ref: string;
-  status: "pending" | "succeeded" | "failed" | "expired" | "disputed";
+  status: "pending" | "declared" | "succeeded" | "failed" | "expired" | "disputed";
+  direct?: boolean;
   amount_xof: number;
   event: { title: string; host_names: string; kind: PublicEvent["kind"]; tone: Tone };
   created_at: string;

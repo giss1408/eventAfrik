@@ -109,6 +109,10 @@ The card a guest opens from WhatsApp is a light web page, not a file: about 275 
 
 Not built: music from real artists (needs licensing agreements: the loops are a start, simple by design), face recognition (deliberately: biometric data).
 
+## Payments
+
+Three modes (`EVA_PAYMENT_MODE`): `direct` (current: wallet to wallet, the recipient confirms, no third party), `live` (aggregator) and `sandbox`. Flow, our fees and the limits: [docs/payments.md](docs/payments.md). The rules above about commission, withdrawals and webhooks apply to `live` and `sandbox`.
+
 ## Run it
 
 ```

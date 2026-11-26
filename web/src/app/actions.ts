@@ -65,16 +65,20 @@ export async function contributeAction(slug: string, _prev: FormState, form: For
   const message = text(form.get("message"), 500);
   let ref: string;
   let payUrl: string | null | undefined;
+  let direct: boolean | undefined;
+  const operator = text(form.get("operator"), 8);
   try {
     const c = await postContribution(slug, {
       amount_xof: amount, anonymous, show_amount: !anonymous && form.get("show_amount") === "on",
-      ...(!anonymous && name ? { donor_name: name } : {}), ...(phone ? { donor_phone: phone } : {}), ...(message ? { message } : {}),
+      ...(!anonymous && name ? { donor_name: name } : {}), ...(phone ? { donor_phone: phone } : {}), ...(["wave", "orange", "mtn", "moov"].includes(operator) ? { operator } : {}), ...(message ? { message } : {}),
     }, key);
     ref = c.ref;
     payUrl = c.pay_url;
+    direct = c.direct;
   } catch (e) {
     return { ...fail(e), fields: { amount: String(amount) } };
   }
+  if (direct) redirect(`/p/${ref}`); // the family's number, the amount and the reference
   // the aggregator's checkout when there is one, otherwise the receipt page that waits for the operator's confirmation
   redirect(payUrl && /^https:\/\//.test(payUrl) ? payUrl : `/r/${ref}`);
 }

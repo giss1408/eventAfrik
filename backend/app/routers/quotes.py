@@ -14,7 +14,7 @@ from app.deps import Me, current_me
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
 from app.models import Invoice, InvoicePayment, Quote, QuoteLine, Vendor
 from app.schemas import FulfillmentIn, ManualPaymentIn, QuoteIn
-from app.services import audit, docs
+from app.services import audit, docs, fees
 
 router = APIRouter(prefix="/v1/vendor", tags=["quotes"])
 _ORDER = ["received", "preparing", "delivered"]
@@ -141,6 +141,7 @@ async def send_quote(quote_id: int, m: Me = Depends(current_me), db: AsyncSessio
     if q.status in ("accepted", "declined"):
         raise Conflict("quote_closed", "Ce devis a déjà reçu une réponse.")
     if q.status == "draft":
+        await fees.require_vendor(db, v.id)
         if q.valid_until and q.valid_until < date.today():
             raise BadRequest("validity_in_the_past", "La date de validité est dépassée : modifiez-la avant d'envoyer.")
         token, h, enc = docs.new_link_token()
@@ -270,6 +271,8 @@ async def overview(m: Me = Depends(current_me), db: AsyncSession = Depends(get_s
     for i in invs:
         owed += i.total_xof - await docs.paid_of(db, i.id)
     online_net = int(await db.scalar(select(func.coalesce(func.sum(InvoicePayment.amount_xof - InvoicePayment.fee_xof), 0)).join(Invoice, Invoice.id == InvoicePayment.invoice_id)
-                                     .where(Invoice.vendor_id == v.id, InvoicePayment.status == "succeeded", InvoicePayment.provider != "manual")))
-    return {"drafts": drafts, "awaiting_answer": pending, "open_invoices": sum(1 for i in invs if i.status == "open"), "owed_by_clients_xof": owed, "collected_online_net_xof": online_net,
+                                     .where(Invoice.vendor_id == v.id, InvoicePayment.status == "succeeded", InvoicePayment.provider.not_in(("manual", "direct")))))
+    direct_total = int(await db.scalar(select(func.coalesce(func.sum(InvoicePayment.amount_xof), 0)).join(Invoice, Invoice.id == InvoicePayment.invoice_id)
+                                       .where(Invoice.vendor_id == v.id, InvoicePayment.status == "succeeded", InvoicePayment.provider == "direct")))
+    return {"drafts": drafts, "awaiting_answer": pending, "open_invoices": sum(1 for i in invs if i.status == "open"), "owed_by_clients_xof": owed, "collected_online_net_xof": online_net, "collected_direct_xof": direct_total, "direct": get_settings().direct,
             "verified": v.status == "verified"}

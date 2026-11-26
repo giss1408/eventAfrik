@@ -15,9 +15,9 @@ from app.db import get_session
 from app.deps import Me, current_me
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
 from app.kinds import DEFAULT_TEMPLATE, TONE, music_ok, template_ok
-from app.models import Event, EventMember, EventSession
+from app.models import Event, EventMember, EventSession, Wallet
 from app.schemas import EventIn, EventPatch, MemberIn, SessionIn
-from app.services import access, audit
+from app.services import access, audit, fees
 from app.services.ussd_code import ensure_code
 
 router = APIRouter(prefix="/v1", tags=["events"])
@@ -124,6 +124,8 @@ async def publish(event_id: int, m: Me = Depends(current_me), db: AsyncSession =
     sessions = await _sessions(db, event_id)
     if not sessions and not a.event.starts_on:
         raise BadRequest("needs_date_or_session", "Ajoutez une date ou au moins une cérémonie avant de publier.")
+    if a.event.status != "published":
+        await fees.require_event(db, a.event)
     a.event.status = "published"
     if a.event.cagnotte_enabled:
         await ensure_code(db, a.event)  # the USSD code of the cagnotte exists from the day the page is public
@@ -227,6 +229,10 @@ async def remove_member(event_id: int, member_id: int, m: Me = Depends(current_m
     if x.role == "owner":
         raise BadRequest("cannot_remove_owner")
     x.status = "removed"
+    # her phone stops receiving the event's money with her seat; payments already sent to it can still be answered by a signer
+    for w in (await db.scalars(select(Wallet).where(Wallet.member_id == x.id, Wallet.status != "retired").with_for_update())).all():
+        w.status, a.event.verified_at = "retired", None
+        audit.record(db, actor=str(m.id), action="wallet.retired", event_id=event_id, entity="wallet", entity_id=w.id)
     audit.record(db, actor=str(m.id), action="member.removed", event_id=event_id, entity="member", entity_id=x.id, role=x.role)
     await db.commit()
     return Response(status_code=204)

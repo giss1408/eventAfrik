@@ -2,7 +2,7 @@ import base64
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from regisse_kit.db_url import to_asyncpg_url
 
@@ -36,7 +36,8 @@ class Settings(BaseSettings):
 
     # Payments. `sandbox` records charges and lets a test endpoint settle them: never in production.
     # `live` needs an aggregator adapter (see services/payments.py) and the webhook secret.
-    payment_mode: Literal["sandbox", "live"] = "sandbox"
+    # `direct` has no third party: the payer sends to the recipient's own Mobile Money number and the recipient confirms (docs/payments.md).
+    payment_mode: Literal["sandbox", "live", "direct"] = "sandbox"
     payment_provider: str = "sandbox"
     payment_webhook_secret: str = ""
     contribution_min_xof: int = 100
@@ -46,6 +47,10 @@ class Settings(BaseSettings):
     withdrawal_min_xof: int = 1_000
     vendor_commission_bps: int = 800  # 8 % of what a client pays a vendor through the platform; cash recorded by the vendor carries none
     deal_max_total_xof: int = 1_000_000_000
+
+    # What eventAfrik charges in `direct` mode, where no commission can be taken from the money. 0 = free. Funerals are always free.
+    vendor_monthly_fee_xof: int = Field(default=0, ge=0, le=10_000_000)
+    event_fee_xof: int = Field(default=0, ge=0, le=10_000_000)
 
     # Currencies. EUR/XOF is a fixed peg (655.957, the CFA franc's anchor); USD floats, so its rate is SET HERE by the team and kept current (a wrong USD rate
     # shortchanges or overpays the family): FX_USD_XOF is bounded to catch a typo. Card payments add a surcharge (card_extra_bps) on top of the usual commission.
@@ -115,8 +120,8 @@ class Settings(BaseSettings):
                 bad.append("sso_issuer must be a public https URL")
             if self.allow_test_numbers:
                 bad.append("allow_test_numbers must not be on")
-            if self.payment_mode != "live":
-                bad.append("payment_mode must be live (the sandbox settles fake payments)")
+            if self.payment_mode == "sandbox":
+                bad.append("payment_mode must be live or direct (the sandbox settles fake payments)")
             if not self.public_base_url.startswith("https://"):
                 bad.append("public_base_url must be https")
         if bad:
@@ -133,7 +138,11 @@ class Settings(BaseSettings):
 
     @property
     def card_enabled(self) -> bool:
-        return self.sandbox_enabled or bool(self.card_provider)
+        return not self.direct and (self.sandbox_enabled or bool(self.card_provider))
+
+    @property
+    def direct(self) -> bool:
+        return self.payment_mode == "direct"
 
     @property
     def sandbox_enabled(self) -> bool:

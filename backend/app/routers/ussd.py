@@ -121,7 +121,7 @@ async def step(db: AsyncSession, phone: str, session: str, parts: list[str]) -> 
 @router.post("/{secret}")
 async def callback(secret: str, request: Request, db: AsyncSession = Depends(get_session)) -> Response:
     s = get_settings()
-    if not s.ussd_secret or not hmac.compare_digest(secret.encode(), s.ussd_secret.encode()):
+    if get_settings().direct or not s.ussd_secret or not hmac.compare_digest(secret.encode(), s.ussd_secret.encode()):
         raise NotFound()  # without the secret the route does not exist
     raw = await request.body()
     plain = lambda t: Response(t, media_type="text/plain; charset=utf-8", headers={"Cache-Control": "no-store"})  # noqa: E731

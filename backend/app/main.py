@@ -12,7 +12,7 @@ from sqlalchemy import text
 from app.config import get_settings
 from app.db import SessionLocal
 from app.errors import install_error_handlers
-from app.routers import admin, album, cagnotte, deals, events, guests, me, public, quotes, registry, rides, seating, ussd, vendors, webhooks
+from app.routers import admin, album, cagnotte, deals, direct, events, fees, guests, me, public, quotes, registry, rides, seating, ussd, vendors, webhooks
 from app.services import scheduler
 
 
@@ -38,7 +38,7 @@ def create_app() -> FastAPI:
     install_observability(app, "eventafrik", metrics_token=s.metrics_token or None)
     install_error_handlers(app)
     app.include_router(health_router({"db": _check_db}))
-    for r in (me.router, events.router, guests.router, public.router, cagnotte.router, vendors.router, quotes.router, deals.router, seating.router, registry.router, album.router, rides.router, ussd.router, webhooks.router, admin.router):
+    for r in (me.router, events.router, guests.router, public.router, cagnotte.router, vendors.router, quotes.router, deals.router, seating.router, registry.router, album.router, rides.router, ussd.router, webhooks.router, admin.router, direct.router, fees.router):
         app.include_router(r)
     return app
 
