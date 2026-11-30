@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
-import { KIND_LABEL, headlineDate } from "./format";
+import { headlineDate } from "./format";
 import { templateOf } from "./templates";
 import type { PublicEvent } from "./types";
+import { kindLabel } from "./server-values";
 
 export const ogSize = { width: 1200, height: 630 };
 
@@ -23,7 +24,7 @@ export function ogImage(e: PublicEvent, photo?: string | null) {
       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", padding: "0 80px", background: bg, color: fg }}>
         <div style={{ display: "flex", flexDirection: "column", flex: 1, paddingRight: photo ? 40 : 0 }}>
           <div style={{ display: "flex", height: 14, width: 220, background: accent, marginBottom: 44 }} />
-          <div style={{ display: "flex", fontSize: 30, opacity: 0.85, marginBottom: 18 }}>{hommage ? "La famille vous informe du décès de" : KIND_LABEL[e.kind]}</div>
+          <div style={{ display: "flex", fontSize: 30, opacity: 0.85, marginBottom: 18 }}>{hommage ? "La famille vous informe du décès de" : kindLabel(e.kind)}</div>
           <div style={{ display: "flex", fontSize: photo ? 76 : 92, fontWeight: 700, lineHeight: 1.05, letterSpacing: -1 }}>{e.host_names}</div>
           <div style={{ display: "flex", fontSize: 32, marginTop: 32, opacity: 0.9 }}>{[when, e.city].filter(Boolean).join(" · ")}</div>
         </div>

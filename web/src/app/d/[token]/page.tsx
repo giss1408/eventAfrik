@@ -8,10 +8,14 @@ import { ToneShell } from "@/components/ToneShell";
 import { getDeal, getDealPayment } from "@/lib/api";
 import { dateLong, dayLong, fcfa, hour, waLink } from "@/lib/format";
 import { FULFILLMENT, PROVIDER } from "@/lib/labels";
+import { label, paymentState, type PaymentState } from "@/lib/server-values";
 
 type Props = { params: Promise<{ token: string }>; searchParams: Promise<{ p?: string }> };
 export const metadata: Metadata = { title: "Votre devis" };
 const STEPS = ["received", "preparing", "delivered"] as const;
+const PAYMENT_WORDS: Record<PaymentState, string> = {
+  paid: "reçu", pending: "en attente", declared: "à confirmer", disputed: "pas encore retrouvé", expired: "expiré", failed: "échoué", unknown: "en cours de vérification",
+};
 
 export default async function DealPage({ params, searchParams }: Props) {
   const { token } = await params;
@@ -26,12 +30,13 @@ export default async function DealPage({ params, searchParams }: Props) {
     : <DocView d={{ kind: "quote", number: q.number, vendorName: vendor.business_name, vendorCity: vendor.city, vendorPhone: vendor.contact_phone, clientName: q.client_name, subject: q.subject, eventDate: q.event_date, validUntil: q.valid_until,
         lines: q.lines, subtotal: q.subtotal_xof, vat: q.vat_xof, vatBps: q.vat_bps, total: q.total_xof, depositBps: q.deposit_bps, deposit: q.deposit_xof, notes: q.notes }} />;
   const step = inv ? STEPS.indexOf(inv.fulfillment) : -1;
+  const payState = pay ? paymentState(pay.status) : null;
   // direct payments: which of the vendor's numbers, and the client's own number when the quote has none
   const choice = (id: string) => inv?.direct ? (
     <>
       {(inv.operators?.length ?? 0) > 1 ? (
         <div className="field"><label htmlFor={`op-${id}`}>Payer avec</label>
-          <select id={`op-${id}`} name="operator" required defaultValue=""><option value="" disabled>Choisir</option>{inv.operators!.map((o) => <option key={o} value={o}>{PROVIDER[o]}</option>)}</select>
+          <select id={`op-${id}`} name="operator" required defaultValue=""><option value="" disabled>Choisir</option>{inv.operators!.map((o) => <option key={o} value={o}>{label(PROVIDER, o)}</option>)}</select>
         </div>
       ) : <input type="hidden" name="operator" value={inv.operators?.[0] ?? ""} />}
       {inv.needs_phone && <div className="field"><label htmlFor={`tel-${id}`}>Votre numéro Mobile Money</label><input id={`tel-${id}`} name="payer_phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="07 01 02 03 04" /></div>}
@@ -40,7 +45,7 @@ export default async function DealPage({ params, searchParams }: Props) {
 
   return (
     <ToneShell tone="joyful">
-      <ReceiptLive pending={pay?.status === "pending"} />
+      <ReceiptLive pending={payState === "pending" || payState === "declared" || payState === "unknown"} />
       <main className="plain">
         <div className="wrap deal">
           <h1 className="plain-title">{inv ? `Facture ${inv.number}` : `Devis ${q.number}`}</h1>
@@ -61,6 +66,8 @@ export default async function DealPage({ params, searchParams }: Props) {
                 </>
               ) : pay.status === "disputed" ? (
                 <><h2>Montant à vérifier</h2><p>Le montant confirmé par votre opérateur ne correspond pas. Contactez {vendor.business_name} avec cette référence : <strong>{pay.ref}</strong>.</p></>
+              ) : payState !== "failed" && payState !== "expired" ? (
+                <><h2>Paiement en cours de vérification</h2><p>Nous attendons la réponse. Ne payez pas une deuxième fois. Référence : <strong>{pay.ref}</strong>.</p></>
               ) : (
                 <><h2>Le paiement n&apos;a pas abouti</h2><p>Si votre compte a été débité, la confirmation apparaîtra ici dès que votre opérateur la transmet. Sinon, vous pouvez recommencer ci-dessous.</p></>
               )}
@@ -114,7 +121,7 @@ export default async function DealPage({ params, searchParams }: Props) {
                 {inv.payments.length > 0 && (
                   <ul className="donors">
                     {inv.payments.map((p) => {
-                      const state = p.status === "succeeded" ? "reçu" : p.status === "declared" ? "à confirmer" : p.status === "disputed" ? "pas encore retrouvé" : "en attente";
+                      const state = PAYMENT_WORDS[paymentState(p.status)];
                       const label = `${p.kind === "deposit" ? "Acompte" : p.kind === "balance" ? "Solde" : "Paiement"} · ${state}`;
                       return <li key={p.ref}><span>{inv.direct && p.status !== "succeeded" ? <a href={`/p/${p.ref}`}>{label}</a> : label}</span><span className="muted">{fcfa(p.amount_xof)}</span></li>;
                     })}

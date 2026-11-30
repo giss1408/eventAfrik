@@ -3,14 +3,15 @@
 import { useFormMemory } from "@/lib/use-form-memory";
 import { useActionState } from "react";
 import { rsvpAction, type FormState } from "@/app/actions";
-import { COPY, hour, tzOf } from "@/lib/format";
+import { hour, tzOf } from "@/lib/format";
 import type { Invitation } from "@/lib/types";
+import { copyFor, label } from "@/lib/server-values";
 
 const LABEL = { yes: "Oui", no: "Non", maybe: "Peut-être" } as const;
 
 export function RsvpForm({ token, invitation }: { token: string; invitation: Invitation }) {
   const { guest, event, rsvp_open } = invitation;
-  const copy = COPY[event.tone];
+  const copy = copyFor(event.tone);
   const [state, action, pending] = useActionState<FormState, FormData>(rsvpAction.bind(null, token), {});
   const { ref, remember } = useFormMemory(state);
   const answered = guest.rsvp !== "pending";
@@ -22,7 +23,7 @@ export function RsvpForm({ token, invitation }: { token: string; invitation: Inv
       <section className="section" id="repondre">
         <div className="wrap">
           <h2>{copy.rsvpTitle}</h2>
-          <p>Les réponses sont closes pour cet événement.{answered && ` Votre réponse : ${LABEL[guest.rsvp as keyof typeof LABEL]}.`}</p>
+          <p>Les réponses sont closes pour cet événement.{answered && ` Votre réponse : ${label(LABEL, guest.rsvp, "enregistrée")}.`}</p>
         </div>
       </section>
     );
@@ -36,17 +37,17 @@ export function RsvpForm({ token, invitation }: { token: string; invitation: Inv
         )}
         {!state.ok && answered && (
           <p className="notice" role="status">
-            Votre réponse actuelle : <strong>{LABEL[guest.rsvp as keyof typeof LABEL]}</strong>
+            Votre réponse actuelle : <strong>{label(LABEL, guest.rsvp, "enregistrée")}</strong>
             {guest.rsvp === "yes" && guest.rsvp_party ? `, ${guest.rsvp_party} personne${guest.rsvp_party > 1 ? "s" : ""}` : ""}. Vous pouvez la changer ci-dessous.
           </p>
         )}
         <form ref={ref} action={(fd) => { remember(fd); action(fd); }} className="form" aria-describedby={state.error ? "rsvp-error" : undefined}>
           <fieldset className="choices">
             <legend>{copy.rsvpQuestion}</legend>
-            {choices.map(([value, label]) => (
+            {choices.map(([value, words]) => (
               <label key={value} className="choice">
                 <input type="radio" name="answer" value={value} required defaultChecked={guest.rsvp === value} />
-                <span>{label}</span>
+                <span>{words}</span>
               </label>
             ))}
           </fieldset>

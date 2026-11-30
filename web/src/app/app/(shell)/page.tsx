@@ -6,6 +6,7 @@ import { EVENT_STATUS, KIND, ROLE } from "@/lib/labels";
 import { CAN, getMe, orgPage, requireSession } from "@/lib/org";
 import type { ToConfirm } from "@/lib/direct";
 import type { OrgEvent, Stats } from "@/lib/org-types";
+import { label, statusOf } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Mes événements" };
 
@@ -43,13 +44,13 @@ export default async function Home() {
         <ul className="cards">
           {events.map((e, i) => {
             const s = stats[i];
-            const [label, cls] = EVENT_STATUS[e.status] ?? ["", ""];
+            const [words, cls] = statusOf(EVENT_STATUS, e.status);
             return (
               <li key={e.id} className={e.tone === "hommage" ? "card card-hommage" : "card"}>
                 <Link href={`/app/evenements/${e.id}`} className="card-link">
                   <div className="card-top">
-                    <span className="muted">{KIND[e.kind]}</span>
-                    <Chip label={label} cls={cls} />
+                    <span className="muted">{label(KIND, e.kind, "Événement")}</span>
+                    <Chip label={words} cls={cls} />
                   </div>
                   <h2>{e.title}</h2>
                   <p className="muted">{[e.host_names, e.starts_on ? dateLong(e.starts_on) : null, e.city].filter(Boolean).join(" · ")}</p>
@@ -60,7 +61,7 @@ export default async function Home() {
                       {s.cagnotte && CAN.money(e.my_role) && <span><strong>{new Intl.NumberFormat("fr-FR").format(s.cagnotte.gross_xof)}</strong>&nbsp;FCFA</span>}
                     </p>
                   )}
-                  {e.my_role && e.my_role !== "owner" && <p className="muted">Votre rôle : {ROLE[e.my_role]}</p>}
+                  {e.my_role && e.my_role !== "owner" && <p className="muted">Votre rôle : {label(ROLE, e.my_role)}</p>}
                 </Link>
               </li>
             );

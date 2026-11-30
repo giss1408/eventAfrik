@@ -4,6 +4,7 @@ import type { IncomingTransfer } from "@/lib/direct";
 import type { FormState } from "@/lib/form-state";
 import { fcfa } from "@/lib/format";
 import { PROVIDER } from "@/lib/labels";
+import { label } from "@/lib/server-values";
 
 type Decide = (ref: string, what: "confirm" | "not-received") => (prev: FormState, form: FormData) => Promise<FormState>;
 
@@ -26,7 +27,7 @@ export function Incoming({ waiting, confirmed, decide }: { waiting: IncomingTran
                   <strong>{t.from_name ?? "Anonyme"} dit vous avoir envoyé {fcfa(t.amount_xof)}</strong>
                   <Chip label="En attente" cls="chip-draft" />
                 </div>
-                <p className="muted">{PROVIDER[t.operator]} vers {t.to_number} ({t.holder_name}) · depuis {t.from_phone ?? "numéro inconnu"} · {when(t.declared_at)}</p>
+                <p className="muted">{label(PROVIDER, t.operator)} vers {t.to_number} ({t.holder_name}) · depuis {t.from_phone ?? "numéro inconnu"} · {when(t.declared_at)}</p>
                 <p className="muted">Référence {t.reference}{t.invoice_number ? ` · facture ${t.invoice_number}` : ""}{t.txn_id ? ` · transaction ${t.txn_id}` : ""}</p>
                 {t.duplicate_txn && <p className="msg msg-error">Ce numéro de transaction apparaît sur plusieurs paiements : vérifiez qu&apos;il y a bien autant de versements.</p>}
                 {t.mine ? (

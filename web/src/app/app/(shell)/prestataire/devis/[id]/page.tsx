@@ -11,6 +11,7 @@ import { QUOTE_STATUS } from "@/lib/labels";
 import { getMyVendor, orgPage, parseId } from "@/lib/org";
 import type { QuoteRow } from "@/lib/org-types";
 import { redirect } from "next/navigation";
+import { statusOf } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Devis" };
 
@@ -20,7 +21,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
   const id = parseId((await params).id);
   const q = await orgPage<QuoteRow>(`/v1/vendor/quotes/${id}`);
   const fresh = (await searchParams).cree === "1";
-  const [label, cls] = QUOTE_STATUS[q.status]!;
+  const [label, cls] = statusOf(QUOTE_STATUS, q.status);
   return (
     <>
       <p><Link href="/app/prestataire/devis" className="back">← Devis</Link></p>

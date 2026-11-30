@@ -1,4 +1,5 @@
 import type { Tone } from "./types";
+import { visualTone } from "./server-values";
 
 export interface CardTemplate {
   key: string;
@@ -22,5 +23,7 @@ export const TEMPLATES: CardTemplate[] = [
 
 export const templatesFor = (tone: Tone) => TEMPLATES.filter((t) => t.tone === tone);
 export const defaultTemplate = (tone: Tone) => (tone === "hommage" ? "sobre" : "indigo");
-export const templateOf = (key: string | undefined, tone: Tone): CardTemplate =>
-  TEMPLATES.find((t) => t.key === key && t.tone === tone) ?? TEMPLATES.find((t) => t.key === defaultTemplate(tone))!;
+export const templateOf = (key: string | undefined, tone: Tone): CardTemplate => {
+  const dressed = visualTone(tone); // a tone added on the server later has no card of its own
+  return TEMPLATES.find((t) => t.key === key && t.tone === dressed) ?? TEMPLATES.find((t) => t.key === defaultTemplate(dressed))!;
+};

@@ -6,6 +6,7 @@ import { dateLong, fcfa } from "@/lib/format";
 import { QUOTE_STATUS } from "@/lib/labels";
 import { getMyVendor, orgPage } from "@/lib/org";
 import type { QuoteRow, VendorOverview } from "@/lib/org-types";
+import { statusOf } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Devis" };
 
@@ -34,7 +35,7 @@ export default async function Quotes() {
             <thead><tr><th>Devis</th><th>Client</th><th>Total</th><th>Statut</th></tr></thead>
             <tbody>
               {list.items.map((q) => {
-                const [label, cls] = QUOTE_STATUS[q.status]!;
+                const [label, cls] = statusOf(QUOTE_STATUS, q.status);
                 return (
                   <tr key={q.id}>
                     <td data-label="Devis"><div><Link href={`/app/prestataire/devis/${q.id}`}><strong>{q.number}</strong></Link><span className="muted block">{q.subject}</span></div></td>

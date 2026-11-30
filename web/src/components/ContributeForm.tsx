@@ -3,12 +3,13 @@
 import { useFormMemory } from "@/lib/use-form-memory";
 import { useActionState, useState } from "react";
 import { contributeAction, type FormState } from "@/app/actions";
-import { COPY, fcfa } from "@/lib/format";
+import { fcfa } from "@/lib/format";
 import { PROVIDER } from "@/lib/labels";
 import type { PublicEvent } from "@/lib/types";
+import { copyFor, label } from "@/lib/server-values";
 
 export function ContributeForm({ event }: { event: PublicEvent }) {
-  const copy = COPY[event.tone];
+  const copy = copyFor(event.tone);
   const hommage = event.tone === "hommage";
   const [state, action, pending] = useActionState<FormState, FormData>(contributeAction.bind(null, event.slug), {});
   const { ref, remember } = useFormMemory(state);
@@ -63,7 +64,7 @@ export function ContributeForm({ event }: { event: PublicEvent }) {
             <fieldset className="amounts">
               <legend>Payer avec</legend>
               {operators.map((o) => (
-                <label key={o} className="chip"><input type="radio" name="operator" value={o} required /><span>{PROVIDER[o]}</span></label>
+                <label key={o} className="chip"><input type="radio" name="operator" value={o} required /><span>{label(PROVIDER, o)}</span></label>
               ))}
             </fieldset>
           )}

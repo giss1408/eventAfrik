@@ -8,6 +8,7 @@ import { RSVP } from "@/lib/labels";
 import { CAN, getEvent, orgPage, parseId } from "@/lib/org";
 import type { GuestRow, Stats } from "@/lib/org-types";
 import { notFound } from "next/navigation";
+import { statusOf } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Invités" };
 const FILTERS: [string, string][] = [["", "Tous"], ["pending", "En attente"], ["yes", "Viennent"], ["maybe", "Peut-être"], ["no", "Ne viennent pas"]];
@@ -67,7 +68,7 @@ export default async function Guests({ params, searchParams }: { params: Promise
             </thead>
             <tbody>
               {list.items.map((g) => {
-                const [rl, rc] = RSVP[g.rsvp]!;
+                const [rl, rc] = statusOf(RSVP, g.rsvp);
                 return (
                   <tr key={g.id}>
                     <td data-label="Invité">

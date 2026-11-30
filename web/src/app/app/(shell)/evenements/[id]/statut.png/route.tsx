@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
-import { COPY, KIND_LABEL, headlineDate } from "@/lib/format";
+import { headlineDate } from "@/lib/format";
 import { accessToken, org } from "@/lib/org";
 import type { OrgEvent } from "@/lib/org-types";
 import { templateOf } from "@/lib/templates";
+import { kindLabel } from "@/lib/server-values";
 
 /** A 9:16 picture for the WhatsApp Status or an Instagram story. A Status cannot hold a link: the organizer pastes the invitation link in the caption. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -21,14 +22,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const light = hommage && t.key !== "bougie";
   const ink = light ? "#272b31" : "#ffffff";
   const when = headlineDate({ ...e, sessions: e.sessions ?? [], status: "published", verified: e.verified, cagnotte: { enabled: false, goal_xof: null } });
-  void COPY;
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: bg, color: ink }}>
         <div style={{ display: "flex", height: 36, background: mid }} />
         <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", padding: "0 96px" }}>
           <div style={{ display: "flex", width: 180, height: 10, background: light ? mid : fg, marginBottom: 64 }} />
-          <div style={{ display: "flex", fontSize: 44, opacity: 0.9, marginBottom: 28 }}>{hommage ? "La famille vous informe du décès de" : `${KIND_LABEL[e.kind]} · vous êtes invités`}</div>
+          <div style={{ display: "flex", fontSize: 44, opacity: 0.9, marginBottom: 28 }}>{hommage ? "La famille vous informe du décès de" : `${kindLabel(e.kind)} · vous êtes invités`}</div>
           <div style={{ display: "flex", fontSize: 150, fontWeight: 700, lineHeight: 1.02, letterSpacing: -2 }}>{e.host_names}</div>
           {when && <div style={{ display: "flex", fontSize: 54, marginTop: 56 }}>{when}</div>}
           {e.city && <div style={{ display: "flex", fontSize: 44, marginTop: 14, opacity: 0.85 }}>{e.city}</div>}

@@ -1,6 +1,7 @@
 import { TrackedLink } from "@/components/TrackedLink";
-import { COPY, groupByDay, hour, tzOf } from "@/lib/format";
+import { groupByDay, hour, tzOf } from "@/lib/format";
 import type { PublicEvent } from "@/lib/types";
+import { copyFor } from "@/lib/server-values";
 
 export function Programme({ event, token }: { event: PublicEvent; token?: string }) {
   if (!event.sessions.length) return null;
@@ -9,7 +10,7 @@ export function Programme({ event, token }: { event: PublicEvent; token?: string
   return (
     <section className="section" id="programme" aria-labelledby="h-prog">
       <div className="wrap">
-        <h2 id="h-prog">{COPY[event.tone].programme}</h2>
+        <h2 id="h-prog">{copyFor(event.tone).programme}</h2>
         {days.map((d) => (
           <div key={d.day} className="day">
             <h3>{d.day}</h3>

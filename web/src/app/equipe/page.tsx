@@ -8,6 +8,7 @@ import { type TeamFee, type TeamPrices, type Wallet, localNumber } from "@/lib/d
 import { fcfa } from "@/lib/format";
 import { PROVIDER } from "@/lib/labels";
 import { requireTeam, teamGet } from "@/lib/team";
+import { label } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Prix et paiements" };
 
@@ -62,7 +63,7 @@ export default async function Team() {
                 {waiting.map((f) => (
                   <li key={f.ref} className="wd">
                     <div className="wd-top"><strong>{fcfa(f.amount_xof)} · {f.subject}</strong><Chip label="En attente" cls="chip-draft" /></div>
-                    <p className="muted">{WHAT[f.kind]} · {PROVIDER[f.operator]} vers {localNumber(f.to_number)} · depuis {localNumber(f.from_phone)} · {when(f.declared_at)}</p>
+                    <p className="muted">{label(WHAT, f.kind)} · {label(PROVIDER, f.operator)} vers {localNumber(f.to_number)} · depuis {localNumber(f.from_phone)} · {when(f.declared_at)}</p>
                     <p className="muted">Référence {f.reference}{f.txn_id ? ` · transaction ${f.txn_id}` : ""}</p>
                     {reused(f) && <p className="msg msg-error">Ce numéro de transaction apparaît sur plusieurs paiements.</p>}
                     <div className="actions">
@@ -98,7 +99,7 @@ export default async function Team() {
               {done.map((f) => (
                 <li key={f.ref} className="wd">
                   <div className="wd-top"><strong>{fcfa(f.amount_xof)} · {f.subject}</strong><Chip label="Reçu" cls="chip-ok" /></div>
-                  <p className="muted">{WHAT[f.kind]} · {f.reference} · {when(f.completed_at)}</p>
+                  <p className="muted">{label(WHAT, f.kind)} · {f.reference} · {when(f.completed_at)}</p>
                   {f.thank_you && <div className="actions"><a className="btn btn-wa" href={f.thank_you.whatsapp_link} target="_blank" rel="noopener noreferrer">Remercier sur WhatsApp</a></div>}
                 </li>
               ))}

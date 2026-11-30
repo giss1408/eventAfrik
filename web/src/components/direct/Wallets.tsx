@@ -4,6 +4,9 @@ import { Chip } from "@/components/org/ui";
 import { type Wallet, localNumber } from "@/lib/direct";
 import type { FormState } from "@/lib/form-state";
 import { PROVIDER } from "@/lib/labels";
+import { label, statusOf } from "@/lib/server-values";
+
+const WALLET_STATUS: Record<string, [string, string]> = { active: ["Actif", "chip-ok"], proposed: ["Deuxième signature attendue", "chip-draft"] };
 
 type Action = (prev: FormState, form: FormData) => Promise<FormState>;
 
@@ -34,8 +37,8 @@ export function Wallets({ wallets, canManage, add, remove, approve, note, proof 
         {wallets.map((w) => (
           <li key={w.id} className="wd">
             <div className="wd-top">
-              <strong>{PROVIDER[w.operator]} · {localNumber(w.number)}</strong>
-              <Chip label={w.status === "active" ? "Actif" : "Deuxième signature attendue"} cls={w.status === "active" ? "chip-ok" : "chip-draft"} />
+              <strong>{label(PROVIDER, w.operator)} · {localNumber(w.number)}</strong>
+              <Chip label={statusOf(WALLET_STATUS, w.status)[0]} cls={statusOf(WALLET_STATUS, w.status)[1]} />
             </div>
             <p className="muted">Au nom de {w.holder_name}{w.member_name ? ` · confirmé par ${w.member_name}` : ""}</p>
             {w.can_approve && approve && (

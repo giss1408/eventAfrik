@@ -11,6 +11,7 @@ import { PAY_STATUS, PROVIDER, ROLE, WD_STATUS } from "@/lib/labels";
 import { CAN, getEvent, orgPage, parseId } from "@/lib/org";
 import type { IncomingTransfer, Wallet } from "@/lib/direct";
 import type { Balance, ContributionRow, WithdrawalRow } from "@/lib/org-types";
+import { label, statusOf } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Cagnotte" };
 
@@ -38,7 +39,7 @@ export default async function Cagnotte({ params }: { params: Promise<{ id: strin
   const hommage = e.tone === "hommage";
   const me = e.my_role!;
   const base = `/app/evenements/${id}`;
-  const signers = b.signers_required.map((r) => ROLE[r]).join(" et ");
+  const signers = b.signers_required.map((r) => label(ROLE, r)).join(" et ");
   const pendingMsgs = c.items.filter((x) => x.message_status === "pending").length;
   return (
     <>
@@ -70,18 +71,18 @@ export default async function Cagnotte({ params }: { params: Promise<{ id: strin
         ) : (
           <ul className="wdlist">
             {w.map((x) => {
-              const [label, cls] = WD_STATUS[x.status]!;
+              const [words, cls] = statusOf(WD_STATUS, x.status);
               const iSigned = x.signed_by_roles.includes(me);
               const mustSign = x.status === "requested" && x.waiting_for_roles.includes(me);
               return (
                 <li key={x.id} className="wd">
                   <div className="wd-top">
                     <strong>{fcfa(x.amount_xof)}</strong>
-                    <Chip label={label} cls={cls} />
+                    <Chip label={words} cls={cls} />
                   </div>
-                  <p className="muted">{PROVIDER[x.provider]} {x.wallet}{x.reason ? ` · ${x.reason}` : ""}</p>
+                  <p className="muted">{label(PROVIDER, x.provider)} {x.wallet}{x.reason ? ` · ${x.reason}` : ""}</p>
                   {x.status === "requested" && (
-                    <p className="muted">Signé par : {x.signed_by_roles.map((r) => ROLE[r]).join(", ") || "personne"}. En attente de : {x.waiting_for_roles.map((r) => ROLE[r]).join(", ")}.</p>
+                    <p className="muted">Signé par : {x.signed_by_roles.map((r) => label(ROLE, r)).join(", ") || "personne"}. En attente de : {x.waiting_for_roles.map((r) => label(ROLE, r)).join(", ")}.</p>
                   )}
                   {mustSign && (
                     <details className="more" open>
@@ -128,7 +129,7 @@ export default async function Cagnotte({ params }: { params: Promise<{ id: strin
             </ActionForm>
           </details>
         ) : (
-          <p className="hint">{hommage ? `Les retraits sont demandés par ${b.signers_required.length > 1 ? "le chef de famille ou le trésorier" : ROLE[b.signers_required[0]!]}.` : "Seul l'organisateur principal peut demander un retrait."}</p>
+          <p className="hint">{hommage ? `Les retraits sont demandés par ${b.signers_required.length > 1 ? "le chef de famille ou le trésorier" : label(ROLE, b.signers_required[0]!)}.` : "Seul l'organisateur principal peut demander un retrait."}</p>
         )}
       </section>}
 
@@ -147,7 +148,7 @@ export default async function Cagnotte({ params }: { params: Promise<{ id: strin
             <thead><tr><th>Donateur</th><th>Montant</th><th>Statut</th><th>Message</th></tr></thead>
             <tbody>
               {c.items.map((x) => {
-                const [l, cls] = PAY_STATUS[x.status]!;
+                const [l, cls] = statusOf(PAY_STATUS, x.status);
                 return (
                   <tr key={x.id}>
                     <td data-label="Donateur"><div><strong>{x.anonymous || !x.donor_name ? "Anonyme" : x.donor_name}</strong><span className="muted block">{new Date(x.created_at).toLocaleDateString("fr-FR")}{x.donor_phone ? ` · ${x.donor_phone}` : ""}</span></div></td>

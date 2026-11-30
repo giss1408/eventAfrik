@@ -6,11 +6,12 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
-import { KIND_LABEL, headlineDate } from "./format";
+import { headlineDate } from "./format";
 import { roundPhoto } from "./photo";
 import { trackOf } from "./music";
 import { templateOf } from "./templates";
 import type { OrgEvent } from "./org-types";
+import { kindLabel } from "./server-values";
 
 const W = 1080, H = 1920, SECONDS = 12;
 // The video itself is 720x1280: WhatsApp recompresses a Status to about that, and it renders in a third of the time.
@@ -88,7 +89,7 @@ async function render(e: OrgEvent): Promise<Buffer> {
       await writeFile(path.join(dir, "text.png"), await png(
         <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", color: ink, textAlign: "center", padding: "0 80px" }}>
           <div style={{ display: "flex", height: photo ? 520 : 0 }} />
-          <div style={{ display: "flex", fontSize: 44, opacity: 0.9, marginBottom: 26 }}>{hommage ? "La famille vous informe du décès de" : `${KIND_LABEL[e.kind]} · vous êtes invités`}</div>
+          <div style={{ display: "flex", fontSize: 44, opacity: 0.9, marginBottom: 26 }}>{hommage ? "La famille vous informe du décès de" : `${kindLabel(e.kind)} · vous êtes invités`}</div>
           <div style={{ display: "flex", fontSize: 140, fontWeight: 700, lineHeight: 1.04, letterSpacing: -2 }}>{e.host_names}</div>
           {when && <div style={{ display: "flex", fontSize: 54, marginTop: 52 }}>{when}</div>}
           {e.city && <div style={{ display: "flex", fontSize: 44, marginTop: 14, opacity: 0.85 }}>{e.city}</div>}

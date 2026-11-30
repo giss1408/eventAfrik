@@ -11,6 +11,7 @@ import { fcfa } from "@/lib/format";
 import { FULFILLMENT, INVOICE_STATUS, PAY_KIND, PAY_STATE } from "@/lib/labels";
 import { getMyVendor, orgPage, parseId } from "@/lib/org";
 import type { InvoiceRow } from "@/lib/org-types";
+import { label, statusOf } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Facture" };
 const STEPS: [InvoiceRow["fulfillment"], string][] = [["received", "Commande reçue"], ["preparing", "En préparation"], ["delivered", "Livrée"]];
@@ -20,14 +21,14 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!v) redirect("/app/prestataire");
   const id = parseId((await params).id);
   const i = await orgPage<InvoiceRow>(`/v1/vendor/invoices/${id}`);
-  const [label, cls] = INVOICE_STATUS[i.status]!;
+  const [words, cls] = statusOf(INVOICE_STATUS, i.status);
   const at = STEPS.findIndex((s) => s[0] === i.fulfillment);
   return (
     <>
       <p><Link href="/app/prestataire/factures" className="back">← Factures</Link></p>
       <div className="pagehead">
         <div><h2>{i.number}</h2><p className="muted">{i.client_name} · selon le devis <Link href={`/app/prestataire/devis/${i.quote_id}`}>{i.quote_number}</Link></p></div>
-        <Chip label={label} cls={cls} />
+        <Chip label={words} cls={cls} />
       </div>
 
       <section className="panel">
@@ -56,11 +57,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <thead><tr><th>Date</th><th>Type</th><th>Montant</th><th>Statut</th></tr></thead>
             <tbody>
               {i.payments.map((p) => {
-                const [pl, pc] = PAY_STATE[p.status]!;
+                const [pl, pc] = statusOf(PAY_STATE, p.status);
                 return (
                   <tr key={p.id}>
                     <td data-label="Date">{new Date(p.completed_at ?? p.created_at).toLocaleDateString("fr-FR")}</td>
-                    <td data-label="Type"><div>{PAY_KIND[p.kind]}<span className="muted block">{p.online ? "En ligne" : p.note ? `Hors plateforme · ${p.note}` : "Hors plateforme"}</span></div></td>
+                    <td data-label="Type"><div>{label(PAY_KIND, p.kind, "Paiement")}<span className="muted block">{p.online ? "En ligne" : p.note ? `Hors plateforme · ${p.note}` : "Hors plateforme"}</span></div></td>
                     <td data-label="Montant"><div>{fcfa(p.amount_xof)}{p.status === "succeeded" && p.fee_xof > 0 && <span className="muted block">net {fcfa(p.net_xof)} (commission {fcfa(p.fee_xof)})</span>}</div></td>
                     <td data-label="Statut"><Chip label={pl} cls={pc} /></td>
                   </tr>
@@ -86,7 +87,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       </section>
 
       <DocView d={{ kind: "invoice", number: i.number, quoteNumber: i.quote_number, vendorName: v.business_name, vendorCity: v.city, vendorPhone: v.contact_phone, clientName: i.client_name, subject: i.subject, eventDate: i.event_date,
-        lines: i.lines ?? [], subtotal: i.subtotal_xof ?? i.total_xof, vat: i.vat_xof ?? 0, vatBps: i.vat_bps ?? 0, total: i.total_xof, notes: null, paid: i.paid_xof, badge: FULFILLMENT[i.fulfillment] }} />
+        lines: i.lines ?? [], subtotal: i.subtotal_xof ?? i.total_xof, vat: i.vat_xof ?? 0, vatBps: i.vat_bps ?? 0, total: i.total_xof, notes: null, paid: i.paid_xof, badge: label(FULFILLMENT, i.fulfillment) }} />
       <p><PrintButton /></p>
     </>
   );

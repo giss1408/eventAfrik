@@ -5,12 +5,13 @@ import { Chip } from "@/components/org/ui";
 import { dateLong } from "@/lib/format";
 import { EVENT_STATUS, KIND, ROLE } from "@/lib/labels";
 import { CAN, getEvent, parseId, requireSession } from "@/lib/org";
+import { label, statusOf } from "@/lib/server-values";
 
 export default async function EventLayout({ children, params }: { children: ReactNode; params: Promise<{ id: string }> }) {
   await requireSession();
   const id = parseId((await params).id);
   const e = await getEvent(id);
-  const [label, cls] = EVENT_STATUS[e.status] ?? ["", ""];
+  const [words, cls] = statusOf(EVENT_STATUS, e.status);
   const tabs = [
     { href: "", label: "Aperçu" },
     { href: "/programme", label: "Programme" },
@@ -24,11 +25,11 @@ export default async function EventLayout({ children, params }: { children: Reac
       <p><Link href="/app" className="back">← Mes événements</Link></p>
       <div className={e.tone === "hommage" ? "evhead evhead-hommage" : "evhead"}>
         <div>
-          <p className="muted">{KIND[e.kind]}{e.my_role && e.my_role !== "owner" ? ` · ${ROLE[e.my_role]}` : ""}</p>
+          <p className="muted">{label(KIND, e.kind, "Événement")}{e.my_role && e.my_role !== "owner" ? ` · ${label(ROLE, e.my_role)}` : ""}</p>
           <h1>{e.title}</h1>
           <p className="muted">{[e.host_names, e.starts_on ? dateLong(e.starts_on) : null, e.city].filter(Boolean).join(" · ")}</p>
         </div>
-        <Chip label={label} cls={cls} />
+        <Chip label={words} cls={cls} />
       </div>
       {e.status === "suspended" && <p className="msg msg-error" role="alert">Cet événement est suspendu par l&apos;équipe eventAfrik : la page publique est fermée et les retraits sont gelés. Contactez-nous pour en savoir plus.</p>}
       <Tabs base={`/app/evenements/${id}`} tabs={tabs} />

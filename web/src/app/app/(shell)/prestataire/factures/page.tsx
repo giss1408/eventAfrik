@@ -10,6 +10,7 @@ import { fcfa } from "@/lib/format";
 import { FULFILLMENT, INVOICE_STATUS } from "@/lib/labels";
 import { getMyVendor, orgPage } from "@/lib/org";
 import type { InvoiceRow, VendorOverview } from "@/lib/org-types";
+import { label, statusOf } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Factures" };
 
@@ -32,14 +33,14 @@ export default async function Invoices() {
           <thead><tr><th>Facture</th><th>Client</th><th>Reste à payer</th><th>Paiement</th><th>Commande</th></tr></thead>
           <tbody>
             {items.map((i) => {
-              const [label, cls] = INVOICE_STATUS[i.status]!;
+              const [words, cls] = statusOf(INVOICE_STATUS, i.status);
               return (
                 <tr key={i.id}>
                   <td data-label="Facture"><div><Link href={`/app/prestataire/factures/${i.id}`}><strong>{i.number}</strong></Link><span className="muted block">{i.subject}</span></div></td>
                   <td data-label="Client">{i.client_name}</td>
                   <td data-label="Reste à payer"><div>{fcfa(i.remaining_xof)}<span className="muted block">sur {fcfa(i.total_xof)}</span></div></td>
-                  <td data-label="Paiement"><Chip label={label} cls={cls} /></td>
-                  <td data-label="Commande">{FULFILLMENT[i.fulfillment]}</td>
+                  <td data-label="Paiement"><Chip label={words} cls={cls} /></td>
+                  <td data-label="Commande">{label(FULFILLMENT, i.fulfillment)}</td>
                 </tr>
               );
             })}

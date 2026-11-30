@@ -1,5 +1,6 @@
-import { COPY, fcfa, plural } from "@/lib/format";
+import { fcfa, plural } from "@/lib/format";
 import type { Contributors, PublicEvent } from "@/lib/types";
+import { copyFor } from "@/lib/server-values";
 
 export function Wall({ event, data }: { event: PublicEvent; data: Contributors }) {
   const hommage = event.tone === "hommage";
@@ -11,7 +12,7 @@ export function Wall({ event, data }: { event: PublicEvent; data: Contributors }
   return (
     <section className="section" aria-labelledby="h-wall">
       <div className="wrap">
-        <h2 id="h-wall">{COPY[event.tone].wallTitle}</h2>
+        <h2 id="h-wall">{copyFor(event.tone).wallTitle}</h2>
         {total !== undefined && count > 0 && !hommage && (
           <p className="lead">
             {plural(count, "contribution", "contributions")}, <strong>{fcfa(total)}</strong>{event.cagnotte.goal_xof ? ` sur ${fcfa(event.cagnotte.goal_xof)}` : ""}

@@ -3,6 +3,7 @@ import { CopyButton } from "@/components/org/CopyButton";
 import { type Instructions, localNumber, telHref } from "@/lib/direct";
 import { fcfa } from "@/lib/format";
 import { PROVIDER } from "@/lib/labels";
+import { label } from "@/lib/server-values";
 
 /** Everything the payer needs on one screen: how much, to which number, under which name, with which reference. */
 export function PaySteps({ t, children }: { t: Instructions; children?: ReactNode }) {
@@ -10,7 +11,7 @@ export function PaySteps({ t, children }: { t: Instructions; children?: ReactNod
   return (
     <ol className="paysteps">
       <li>
-        <p>Dans votre application <strong>{PROVIDER[t.operator]}</strong>, envoyez <strong>{fcfa(t.amount_xof)}</strong> au numéro :</p>
+        <p>Dans votre application <strong>{label(PROVIDER, t.operator)}</strong>, envoyez <strong>{fcfa(t.amount_xof)}</strong> au numéro :</p>
         <p className="paybig">{number}</p>
         <p>Vérifiez que le nom affiché est <strong>{t.to.holder}</strong>.</p>
         <div className="payactions">

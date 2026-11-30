@@ -8,6 +8,7 @@ import { ReceiptLive } from "@/components/ReceiptLive";
 import { ToneShell } from "@/components/ToneShell";
 import { getTransfer } from "@/lib/api";
 import { fcfa } from "@/lib/format";
+import { paymentState } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Votre paiement" };
 type Props = { params: Promise<{ ref: string }> };
@@ -17,9 +18,10 @@ export default async function Transfer({ params }: Props) {
   const t = await getTransfer(ref);
   const tone = t.scope === "contribution" ? t.event.tone : "joyful";
   const to = t.scope === "contribution" ? t.event.host_names : t.invoice.vendor;
+  const state = paymentState(t.status);
   return (
     <ToneShell tone={tone}>
-      <ReceiptLive pending={t.status === "declared"} />
+      <ReceiptLive pending={state === "declared" || state === "unknown"} />
       <main className="plain">
         <div className="wrap">
           {t.status === "succeeded" ? (
@@ -33,6 +35,17 @@ export default async function Transfer({ params }: Props) {
               <h1>En attente de confirmation</h1>
               <p className="lead">{to} vérifie son compte Mobile Money. Gardez ce lien : la confirmation s&apos;affiche ici.</p>
               <p className="muted">{fcfa(t.amount_xof)} · référence {t.reference}{t.txn_id ? ` · transaction ${t.txn_id}` : ""}</p>
+              <p><a className="btn btn-quiet" href={`/p/${t.ref}`}>Actualiser</a></p>
+            </>
+          ) : state === "failed" ? (
+            <>
+              <h1>Cette demande de paiement est close</h1>
+              <p className="lead">Elle n&apos;est plus ouverte : n&apos;envoyez pas d&apos;argent avec cette référence. Si vous l&apos;avez déjà envoyé, contactez {to} avec la référence {t.reference}.</p>
+            </>
+          ) : state === "unknown" ? (
+            <>
+              <h1>Paiement en cours de vérification</h1>
+              <p className="lead">Nous attendons la réponse. Ne payez pas une deuxième fois. Référence : <strong>{t.reference}</strong>.</p>
               <p><a className="btn btn-quiet" href={`/p/${t.ref}`}>Actualiser</a></p>
             </>
           ) : (

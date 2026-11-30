@@ -1,13 +1,14 @@
 import { CardArt } from "@/components/CardArt";
 import { TrackedLink } from "@/components/TrackedLink";
-import { COPY, KIND_LABEL, dateLong, headlineDate } from "@/lib/format";
+import { dateLong, headlineDate } from "@/lib/format";
 import type { PublicEvent } from "@/lib/types";
+import { copyFor, kindLabel } from "@/lib/server-values";
 
 const Verified = () => <p className="verified"><span aria-hidden="true">✓</span> Page vérifiée par eventAfrik</p>;
 
 export function Hero({ event, guestName, closed, token }: { event: PublicEvent; guestName?: string; closed?: boolean; token?: string }) {
   const when = headlineDate(event);
-  const copy = COPY[event.tone];
+  const copy = copyFor(event.tone);
   if (event.tone === "hommage") {
     return (
       <header className="hero">
@@ -34,7 +35,7 @@ export function Hero({ event, guestName, closed, token }: { event: PublicEvent; 
       <div className="band" aria-hidden="true" />
       <div className="wrap">
         {event.photo_ver > 0 && <img className="portrait" src={`/api/photo/${event.slug}?v=${event.photo_ver}`} alt="" width={132} height={132} />}
-        <p className="hero-lead">{guestName ? `${guestName}, vous êtes invité(e)` : `${KIND_LABEL[event.kind]} · ${event.title}`}</p>
+        <p className="hero-lead">{guestName ? `${guestName}, vous êtes invité(e)` : `${kindLabel(event.kind)} · ${event.title}`}</p>
         <h1 className="hero-names">{event.host_names}</h1>
         {guestName && <p className="hero-meta">{event.title}</p>}
         {when && <p className="hero-meta hero-when">{when}</p>}

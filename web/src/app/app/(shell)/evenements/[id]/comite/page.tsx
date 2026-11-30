@@ -5,6 +5,7 @@ import { Chip } from "@/components/org/ui";
 import { ROLE } from "@/lib/labels";
 import { CAN, getEvent, orgPage, parseId } from "@/lib/org";
 import type { MemberRow } from "@/lib/org-types";
+import { label } from "@/lib/server-values";
 
 export const metadata: Metadata = { title: "Comité" };
 
@@ -27,7 +28,7 @@ export default async function Committee({ params }: { params: Promise<{ id: stri
                 <span className="muted block">{m.phone}</span>
               </div>
               <div className="people-end">
-                <Chip label={ROLE[m.role]} cls="chip-muted" />
+                <Chip label={label(ROLE, m.role)} cls="chip-muted" />
                 {m.status === "invited" && <Chip label="N'a pas encore ouvert son espace" cls="chip-draft" />}
                 {owner && m.role !== "owner" && (
                   <details className="more more-inline">
