@@ -38,7 +38,7 @@ Next.js 16 (App Router, TypeScript, no UI library). What a guest opens from What
 cd web && npm ci && npm test && npm run build          # unit tests + production build
 cp .env.example .env.local && npm run dev               # needs the API (API_URL) running
 SANDBOX_UI=1 make up                                    # on the platform (staging shows a "test payment" button on receipts)
-cp deploy/site.caddy ../platform/infra/conf.d/eventafrik-web.caddy                              # public route (eventafrik.localhost)
+deploy/install-web.sh                                                                           # public route (eventafrik.<DOMAIN>); server steps: platform/docs/staging.md 7b
 platform/tests/seed_eventafrik.sh                       # seeds a wedding and a funeral with invitation links; browser journeys: platform/tests/e2e_eventafrik_web.mjs
 ```
 

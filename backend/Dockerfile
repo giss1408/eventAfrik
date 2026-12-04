@@ -14,4 +14,4 @@ USER eventafrik
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 --start-period=40s CMD python -c "import os,urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/healthz', headers={'Host': os.environ.get('PUBLIC_HOST','localhost'), 'X-Forwarded-Proto': 'https'}), timeout=3)"
 # Behind Caddy (and Cloudflare in production).
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "[ \"${RUN_MIGRATIONS:-1}\" = 0 ] || alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips='*'"]

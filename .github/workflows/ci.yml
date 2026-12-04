@@ -1,0 +1,75 @@
+# The shared kit (`regisse_kit`) lives in the platform repo, checked out next to this one.
+name: eventafrik
+on:
+  push: {branches: [main]}
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: {POSTGRES_USER: eventafrik, POSTGRES_PASSWORD: eventafrik, POSTGRES_DB: eventafrik}
+        ports: ["5441:5432"]
+        options: --health-cmd "pg_isready -U eventafrik" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: eventAfrik}
+      - uses: actions/checkout@v4
+        with: {repository: "${{ github.repository_owner }}/regisse-platform", path: platform}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r eventAfrik/backend/requirements-dev.txt "./platform/kit[sso,fastapi,observability]"
+      - run: pip install pip-audit && pip-audit -r eventAfrik/backend/requirements.txt --strict
+      - run: cd eventAfrik/backend && python -m pytest -q
+      - name: migrations are in sync with the models
+        run: |
+          cd eventAfrik/backend
+          export EVA_ENV=test EVA_DATABASE_URL=postgresql+asyncpg://eventafrik:eventafrik@localhost:5441/eventafrik_mig EVA_FIELD_ENCRYPTION_KEY=$(openssl rand -hex 32) EVA_HASH_KEY=$(openssl rand -hex 32)
+          PGPASSWORD=eventafrik psql -h localhost -p 5441 -U eventafrik -d eventafrik -c "create database eventafrik_mig"
+          alembic upgrade head && alembic check
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "24"}
+      - run: cd web && npm ci --ignore-scripts && npm test && npm run build && npm run typecheck
+
+  # The images the servers run (platform/infra/scripts/deploy.sh pulls them by this repository's commit). Only from main, only after the tests.
+  images:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      BACKEND_IMAGE: ghcr.io/giss1408/eventafrik-backend:${{ github.sha }}
+      SITE_IMAGE: ghcr.io/giss1408/eventafrik-site:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: eventAfrik}
+      - uses: actions/checkout@v4
+        with: {repository: "${{ github.repository_owner }}/regisse-platform", path: platform}
+      - name: Build
+        run: |
+          label="org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          docker build -t "$BACKEND_IMAGE" --build-context kit=platform/kit --label "$label" eventAfrik/backend
+          docker build -t "$SITE_IMAGE" --label "$label" eventAfrik/web
+      - name: No settings file or key inside
+        run: |
+          platform/infra/scripts/check-image.sh "$BACKEND_IMAGE"
+          platform/infra/scripts/check-image.sh "$SITE_IMAGE"
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$BACKEND_IMAGE"
+          docker push "$SITE_IMAGE"

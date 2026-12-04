@@ -7,9 +7,12 @@ services:
       context: ./backend
       additional_contexts:
         kit: ../platform/kit
-    image: eventafrik-backend:local
+    image: ${EVENTAFRIK_IMAGE:-eventafrik-backend:local}
     container_name: eventafrik-web
     env_file: .env.platform
+    # 0 only for a rollback (platform/infra/scripts/deploy.sh): an older image cannot migrate a newer database
+    environment:
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}
     restart: unless-stopped
     networks: [infra_net]
     mem_limit: 512m
@@ -23,7 +26,7 @@ services:
   # The public site (invitations, event pages, receipts). It talks to the API over the private network: the browser never sees the API.
   site:
     build: ./web
-    image: eventafrik-site:local
+    image: ${EVENTAFRIK_SITE_IMAGE:-eventafrik-site:local}
     container_name: eventafrik-site
     depends_on:
       web: {condition: service_healthy}

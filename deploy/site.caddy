@@ -1,4 +1,4 @@
-# The public site. Copy to platform/infra/conf.d/eventafrik-web.caddy and `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+# The public site. Install: deploy/install-web.sh (puts the platform's domain in place of the local name and reloads the proxy).
 # Staging (local): host eventafrik.localhost. Production: eventafrik.regisse.com (one level, so Cloudflare's free certificate covers it) without the http:// prefix.
 http://eventafrik.localhost {
 	encode zstd gzip
